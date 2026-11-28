@@ -23,18 +23,7 @@ Item {
     property string historyDraft: ""
     property var queuedMessages: []
     property var attachmentPaths: []
-    property int statusTick: 0
-    readonly property bool working: {
-        root.statusTick;
-        return Assistant.streaming;
-    }
-
-    Timer {
-        interval: 250
-        repeat: true
-        running: true
-        onTriggered: root.statusTick++
-    }
+    readonly property bool working: Assistant.streaming
     property bool activityExpanded: false
     property bool showArchived: false
     property bool dropActive: false
@@ -135,7 +124,6 @@ Item {
     }
 
     function statusText(): string {
-        root.statusTick;
         if (!Assistant.configured)
             return Tr.tr("DeepSeek Harness is not ready");
         const parts = [Assistant.modelLabel];

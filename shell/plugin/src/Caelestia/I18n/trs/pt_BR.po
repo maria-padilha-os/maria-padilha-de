@@ -6610,7 +6610,7 @@ msgstr "Unknown widget command. Use /help, or run DSH commands in dsh-tui."
 
 #: services/Assistant.qml
 msgid "This session is open in dsh-tui. Close it there or start a new chat."
-msgstr "This session is open in dsh-tui. Close it there or start a new chat."
+msgstr "Esta sessão está aberta no dsh-tui. Feche-a lá ou inicie uma nova conversa."
 
 #: services/Assistant.qml
 msgid "DSH is not ready"
