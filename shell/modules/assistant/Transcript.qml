@@ -68,10 +68,11 @@ Item {
     function forceEnd(): void {
         if (list.count === 0)
             return;
-        // The estimated positioning modes can leave contentY in the middle
-        // while contentHeight is still wrong. Setting the exact end after the
-        // layout pass is the reliable operation.
-        list.contentY = Math.max(0, list.contentHeight - list.height);
+        // Let ListView place the end using its actual delegates. Setting
+        // contentY from the estimated contentHeight can point the viewport at
+        // empty space even though no row is visible there.
+        list.positionViewAtEnd();
+        list.forceLayout();
     }
 
     function scrollToBottom(): void {
