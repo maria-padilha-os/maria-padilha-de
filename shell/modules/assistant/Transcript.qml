@@ -27,6 +27,7 @@ Item {
     readonly property ListView view: list
     readonly property real maxY: Math.max(0, list.contentHeight - list.height)
     readonly property bool atBottom: list.contentY >= maxY - 2
+    readonly property bool atTop: list.atYBeginning
     readonly property bool jumpVisible: jumpButton.visible
 
     signal copyRequested(string text)

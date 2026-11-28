@@ -951,7 +951,7 @@ Item {
 
             IconTextButton {
                 Layout.fillWidth: true
-                visible: Assistant.historyBefore > 0
+                visible: Assistant.historyBefore > 0 && transcript.atTop
                 enabled: !Assistant.loadingOlder
                 icon: "expand_less"
                 text: Tr.tr("Carregar mensagens anteriores")

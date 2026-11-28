@@ -48,6 +48,8 @@ contains "$backend" 'historyOlder' && ok 'backend emits older history pages' || 
 contains "$backend" 'command == "older"' && ok 'backend accepts older-history requests' || bad 'backend accepts older-history requests'
 
 contains "$content" 'loadOlderMessages' && ok 'Content wires the older-history button' || bad 'Content wires the older-history button'
+contains "$transcript" 'readonly property bool atTop' && ok 'transcript exposes the top position' || bad 'transcript exposes the top position'
+contains "$content" 'transcript.atTop' && ok 'older-history button only appears at the top' || bad 'older-history button only appears at the top'
 contains "$content" 'onHistoryOlderLoaded' && ok 'Content restores position after prepending' || bad 'Content restores position after prepending'
 contains "$content" 'onExpandRequested' && ok 'Content wires historical code expansion' || bad 'Content wires historical code expansion'
 
