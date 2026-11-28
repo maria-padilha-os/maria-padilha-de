@@ -546,7 +546,7 @@ Item {
     Timer {
         id: streamWatchdog
 
-        interval: 60000
+        interval: 180000
         repeat: false
         running: Assistant.streaming
         onTriggered: root.recoverStuckTurn()
