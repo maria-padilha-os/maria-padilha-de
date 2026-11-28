@@ -26,6 +26,7 @@ contains "$transcript" 'Loader {' && ok 'rich code is lazy' || bad 'rich code is
 contains "$transcript" 'expandRequested' && ok 'historical code expansion exists' || bad 'historical code expansion exists'
 contains "$transcript" 'preserveIndex' && ok 'older-history scroll preservation exists' || bad 'older-history scroll preservation exists'
 contains "$transcript" 'list.contentY = Math.max(0, list.contentHeight - list.height)' && ok 'jump-to-bottom uses the exact content end' || bad 'jump-to-bottom uses the exact content end'
+contains "$transcript" 'function clampOverflow' && ok 'jump-to-bottom clamps stale overflow' || bad 'jump-to-bottom clamps stale overflow'
 if contains "$transcript" 'positionViewAtEnd'; then
     bad 'jump-to-bottom avoids estimated ListView positioning'
 else

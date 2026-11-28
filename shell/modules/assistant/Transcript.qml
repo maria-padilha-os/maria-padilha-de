@@ -48,6 +48,23 @@ Item {
         return Math.max(0, list.count - 1);
     }
 
+    function clampOverflow(): void {
+        if (list.count === 0 || root.holdingPosition)
+            return;
+        const max = Math.max(0, list.contentHeight - list.height);
+        if (list.contentY > max + 1)
+            list.contentY = max;
+    }
+
+    function ensureVisible(): void {
+        if (list.count === 0)
+            return;
+        // A stale estimated contentHeight can leave contentY past every row.
+        // If no delegate is visible, fall back to positioning the last item.
+        if (list.indexAt(0, 0) < 0)
+            list.positionViewAtIndex(root.lastVisibleIndex(), ListView.End);
+    }
+
     function forceEnd(): void {
         if (list.count === 0)
             return;
@@ -73,6 +90,7 @@ Item {
         onTriggered: {
             if (root.follow) {
                 root.forceEnd();
+                root.ensureVisible();
             }
         }
     }
@@ -97,6 +115,7 @@ Item {
         onTriggered: {
             if (root.follow) {
                 root.forceEnd();
+                root.ensureVisible();
             }
             root.positioning = false;
         }
@@ -298,6 +317,7 @@ Item {
 
         onCountChanged: root.scheduleFollow()
         onContentHeightChanged: {
+            root.clampOverflow();
             if (root.follow)
                 chase.restart();
         }
@@ -310,6 +330,8 @@ Item {
                 root.follow = root.atBottom;
         }
         onContentYChanged: {
+            if (!root.holdingPosition)
+                root.clampOverflow();
             const y = list.contentY;
             const previousY = root.lastContentY;
             root.lastContentY = y;
