@@ -782,6 +782,80 @@ Item {
                     accessibleName: Tr.tr("Conversation actions")
                     onClicked: chatMenu.opened ? chatMenu.close() : chatMenu.open()
                 }
+
+                IconButton {
+
+                    scale: root.uiScale
+                    id: searchButton
+
+                    icon: "search"
+                    accessibleName: Tr.tr("Find in conversation")
+                    onClicked: searchPopup.opened ? searchPopup.close() : searchPopup.open()
+                }
+            }
+
+            Popup {
+                id: searchPopup
+
+                parent: root
+                x: Math.max(8, root.width - width - 8)
+                y: 56
+                width: Math.min(320, root.width - 16)
+                height: 58
+                padding: 8
+                modal: false
+                focus: true
+                closePolicy: Popup.CloseOnEscape
+                onOpened: Qt.callLater(() => searchField.forceActiveFocus())
+                onClosed: transcript.highlightId = ""
+
+                background: StyledRect {
+                    radius: Tokens.rounding.medium
+                    color: Qt.alpha(Colours.palette.m3surfaceContainerHigh, 1)
+                }
+
+                contentItem: RowLayout {
+                    spacing: Tokens.spacing.extraSmall
+
+                    TextField {
+                        id: searchField
+
+                        Layout.fillWidth: true
+                        placeholderText: Tr.tr("Find in conversation")
+                        color: Colours.palette.m3onSurface
+                        placeholderTextColor: Colours.palette.m3onSurfaceVariant
+                        font: Tokens.font.body.builders.small.scale(root.fontScale).build()
+                        background: StyledRect {
+                            radius: Tokens.rounding.small
+                            color: Qt.alpha(Colours.palette.m3surfaceContainerHighest, 1)
+                        }
+                        onTextChanged: transcript.find(text, true, true)
+                        onAccepted: transcript.find(text, true, false)
+                        Keys.onPressed: event => {
+                            if (event.key === Qt.Key_Escape) {
+                                searchPopup.close();
+                                event.accepted = true;
+                            } else if (event.key === Qt.Key_Up) {
+                                transcript.find(text, false, false);
+                                event.accepted = true;
+                            }
+                        }
+                    }
+
+                    IconButton {
+                        scale: root.uiScale
+                        icon: "keyboard_arrow_up"
+                        accessibleName: Tr.tr("Previous match")
+                        onClicked: transcript.find(searchField.text, false, false)
+                    }
+
+                    IconButton {
+                        scale: root.uiScale
+                        icon: "keyboard_arrow_down"
+                        accessibleName: Tr.tr("Next match")
+                        onClicked: transcript.find(searchField.text, true, false)
+                    }
+                }
             }
 
             Popup {

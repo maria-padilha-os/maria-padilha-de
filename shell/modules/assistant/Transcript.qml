@@ -23,6 +23,8 @@ Item {
     property real prependHeight: 0
     property int prependIndex: -1
     property bool holdingPosition: false
+    property string highlightId: ""
+    property int searchIndex: -1
 
     readonly property ListView view: list
     readonly property real maxY: Math.max(0, list.contentHeight - list.height)
@@ -143,6 +145,32 @@ Item {
         root.follow = false;
     }
 
+    function find(text, forward, restart): bool {
+        const query = String(text || "").trim().toLowerCase();
+        if (query.length === 0) {
+            root.highlightId = "";
+            root.searchIndex = -1;
+            return false;
+        }
+        if (restart)
+            root.searchIndex = -1;
+        const count = root.messages.length;
+        for (let step = 0; step < count; step++) {
+            const index = root.searchIndex < 0
+                ? (forward ? step : count - 1 - step)
+                : (root.searchIndex + (forward ? step + 1 : -(step + 1)) + count * 2) % count;
+            if (String(root.messages[index].text || "").toLowerCase().indexOf(query) !== -1) {
+                root.searchIndex = index;
+                root.highlightId = String(root.messages[index].id || "");
+                root.follow = false;
+                list.positionViewAtIndex(index, ListView.Center);
+                return true;
+            }
+        }
+        root.highlightId = "";
+        return false;
+    }
+
     function wheelScroll(event): void {
         const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * 0.6;
         if (delta > 0)
@@ -255,6 +283,7 @@ Item {
                 return String(modelData.text || "");
             }
             readonly property bool canExpand: !fromUser && !rich && bodyText.indexOf("```") >= 0
+            readonly property bool highlighted: modelData.id !== undefined && String(modelData.id) === root.highlightId
 
             width: list.width
             height: bodyText.trim().length === 0 ? 0 : bubble.height
@@ -266,6 +295,8 @@ Item {
                 height: (row.rich ? richLoader.height : plainBody.implicitHeight) + Tokens.padding.medium * 2
                 radius: Tokens.rounding.medium
                 color: row.fromUser ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainerHigh
+                border.width: row.highlighted ? 2 : 0
+                border.color: Colours.palette.m3primary
 
                 HoverHandler {
                     id: bubbleHover
