@@ -1007,10 +1007,15 @@ Item {
 
                 StyledText {
                     Layout.fillWidth: true
-                    text: Assistant.activity.length > 0 ? Assistant.activity : Tr.tr("Thinking…")
+                    // Keep the status line stable while streaming. The current
+                    // tool activity changes several times per turn; binding the
+                    // label to it made the text visibly reflow and flicker.
+                    // The full history stays available in the expandable log.
+                    text: Tr.tr("Thinking…")
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.label.builders.small.scale(root.fontScale).build()
                     elide: Text.ElideRight
+                    Accessible.description: Assistant.activity
                 }
 
                 MaterialIcon {
