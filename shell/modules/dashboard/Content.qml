@@ -86,30 +86,40 @@ Item {
         return allTabs.filter(tab => tab.enabled).concat(extensionTabs);
     }
 
-    readonly property real nonAnimWidth: Math.max(view.implicitWidth, tabs.minimumWidth) + viewWrapper.anchors.margins * 2
-    readonly property real nonAnimHeight: tabs.implicitHeight + tabs.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2
+    readonly property real nonAnimWidth: Math.max(view.implicitWidth, tabsLoader.item?.minimumWidth ?? 0) + viewWrapper.anchors.margins * 2
+    readonly property real nonAnimHeight: tabsLoader.height + tabsLoader.anchors.topMargin + view.implicitHeight + viewWrapper.anchors.margins * 2
 
     implicitWidth: nonAnimWidth
     implicitHeight: nonAnimHeight
 
-    Tabs {
-        id: tabs
+    // The extension catalog is scanned asynchronously. Creating Tabs before it
+    // finishes leaves the extension buttons without their icon bindings until
+    // the dashboard is closed and reopened, so wait for the first scan.
+    Loader {
+        id: tabsLoader
 
         anchors.top: parent.top
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.topMargin: CUtils.clamp(anchors.margins - Config.border.thickness, 0, anchors.margins)
-        anchors.margins: Tokens.padding.large
+        anchors.topMargin: CUtils.clamp(Tokens.padding.large - Config.border.thickness, 0, Tokens.padding.large)
 
-        nonAnimWidth: root.nonAnimWidth - anchors.margins * 2
-        screenState: root.screenState
-        tabs: root.dashboardTabs
+        active: !Extensions.loading
+        height: item?.implicitHeight ?? 0
+
+        sourceComponent: Component {
+            Tabs {
+                width: tabsLoader.width
+                nonAnimWidth: root.nonAnimWidth - Tokens.padding.large * 2
+                screenState: root.screenState
+                tabs: root.dashboardTabs
+            }
+        }
     }
 
     ClippingRectangle {
         id: viewWrapper
 
-        anchors.top: tabs.bottom
+        anchors.top: tabsLoader.bottom
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
@@ -177,7 +187,7 @@ Item {
 
                 const x = contentX - currentItem.x;
                 if (x > currentItem.implicitWidth / 2)
-                    root.screenState.dashboardTab = Math.min(root.screenState.dashboardTab + 1, tabs.count - 1);
+                    root.screenState.dashboardTab = Math.min(root.screenState.dashboardTab + 1, (tabsLoader.item?.count ?? 1) - 1);
                 else if (x < -currentItem.implicitWidth / 2)
                     root.screenState.dashboardTab = Math.max(root.screenState.dashboardTab - 1, 0);
             }
@@ -188,7 +198,7 @@ Item {
 
                 const x = contentX - currentItem.x;
                 if (x > currentItem.implicitWidth / 10)
-                    root.screenState.dashboardTab = Math.min(root.screenState.dashboardTab + 1, tabs.count - 1);
+                    root.screenState.dashboardTab = Math.min(root.screenState.dashboardTab + 1, (tabsLoader.item?.count ?? 1) - 1);
                 else if (x < -currentItem.implicitWidth / 10)
                     root.screenState.dashboardTab = Math.max(root.screenState.dashboardTab - 1, 0);
                 else
