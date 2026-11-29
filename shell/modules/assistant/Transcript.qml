@@ -33,6 +33,15 @@ Item {
     signal copyRequested(string text)
     signal expandRequested(string id)
 
+    // Own the wheel at the transcript level. Relying on the ListView or on a
+    // delegate TextEdit to forward it made scrolling depend on what was under
+    // the pointer.
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        grabPermissions: PointerHandler.CanTakeOverFromAnything
+        onWheel: event => root.wheelScroll(event)
+    }
+
     function clampBottom(): void {
         const max = Math.max(0, list.contentHeight - list.height);
         if (list.contentY > max)
@@ -136,6 +145,8 @@ Item {
 
     function wheelScroll(event): void {
         const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * 0.6;
+        if (delta > 0)
+            root.breakFollow();
         list.contentY = Math.max(0, Math.min(list.contentY - delta, root.maxY));
         event.accepted = true;
     }
@@ -200,11 +211,32 @@ Item {
         spacing: Tokens.spacing.small
         boundsBehavior: Flickable.StopAtBounds
         maximumFlickVelocity: 3000
+        flickableDirection: Flickable.VerticalFlick
+        interactive: true
+        activeFocusOnTab: true
         model: root.messages
         cacheBuffer: 120
 
+        Keys.onPressed: event => {
+            if (event.key === Qt.Key_PageUp) {
+                list.contentY = Math.max(0, list.contentY - list.height * 0.8);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_PageDown) {
+                list.contentY = Math.min(root.maxY, list.contentY + list.height * 0.8);
+                event.accepted = true;
+            } else if (event.key === Qt.Key_Home) {
+                list.contentY = 0;
+                event.accepted = true;
+            } else if (event.key === Qt.Key_End) {
+                root.follow = true;
+                root.scrollToBottom();
+                event.accepted = true;
+            }
+        }
+
         StyledScrollBar.vertical: StyledScrollBar {
             flickable: list
+            policy: ScrollBar.AlwaysOn
         }
 
         delegate: Item {
@@ -219,10 +251,6 @@ Item {
 
             width: list.width
             height: bodyText.trim().length === 0 ? 0 : bubble.height
-
-            WheelHandler {
-                onWheel: event => root.wheelScroll(event)
-            }
 
             StyledRect {
                 id: bubble
@@ -345,19 +373,14 @@ Item {
             if (!root.holdingPosition)
                 root.clampOverflow();
             const y = list.contentY;
-            const previousY = root.lastContentY;
             root.lastContentY = y;
-            if (root.holdingPosition)
+            if (root.holdingPosition || root.positioning)
                 return;
-            if (!root.positioning && y < previousY - 2)
-                root.breakFollow();
-            if (root.positioning)
-                return;
+            // contentY also jumps while ListView recalculates heights and
+            // delegates. That is not a user scroll: wheel/drag explicitly call
+            // breakFollow(), so follow must survive layout churn here.
             if (root.atBottom)
                 root.follow = true;
-            // A changing contentHeight can temporarily move contentY away from
-            // the end while delegates are still being created. Only an actual
-            // user movement (or an upward wheel/drag) breaks follow.
         }
     }
 
