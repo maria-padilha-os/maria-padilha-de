@@ -134,6 +134,12 @@ Item {
         root.follow = false;
     }
 
+    function wheelScroll(event): void {
+        const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * 0.6;
+        list.contentY = Math.max(0, Math.min(list.contentY - delta, root.maxY));
+        event.accepted = true;
+    }
+
     function beginPrepend(): void {
         root.holdingPosition = true;
         root.follow = false;
@@ -213,6 +219,10 @@ Item {
 
             width: list.width
             height: bodyText.trim().length === 0 ? 0 : bubble.height
+
+            WheelHandler {
+                onWheel: event => root.wheelScroll(event)
+            }
 
             StyledRect {
                 id: bubble
