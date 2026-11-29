@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import Quickshell
 import Quickshell.Io
 import Caelestia.Config
 import Caelestia.I18n
@@ -10,6 +11,7 @@ import qs.components
 import qs.components.controls
 import qs.components.filedialog
 import qs.services
+import qs.utils
 
 Item {
     id: root
@@ -435,6 +437,44 @@ Item {
         copyMessageProc.running = true;
     }
 
+    function transcriptMarkdown(): string {
+        const out = [];
+        for (const message of Assistant.allMessages) {
+            const text = String(message.text || "").trim();
+            if (text.length === 0)
+                continue;
+            out.push(message.role === "user" ? "## Você" : "## Padilha");
+            out.push("");
+            out.push(text);
+            out.push("");
+        }
+        return out.join("\n");
+    }
+
+    function copyTranscript(): void {
+        const text = root.transcriptMarkdown();
+        if (text.length > 0)
+            root.copyMessage(text);
+        chatMenu.close();
+    }
+
+    function exportTranscript(): void {
+        const text = root.transcriptMarkdown();
+        if (text.length === 0)
+            return;
+        const dir = Paths.state + "/assistant/exports";
+        const stamp = Qt.formatDateTime(new Date(), "yyyyMMdd-HHmmss");
+        const path = dir + "/chat-" + stamp + ".md";
+        exportProc.command = [
+            "sh", "-c",
+            "mkdir -p \"$1\" && printf '%s' \"$2\" > \"$3\"",
+            "sh", dir, text, path
+        ];
+        exportProc.running = true;
+        chatMenu.close();
+        Quickshell.execDetached(["notify-send", "-a", "Padilha", "Conversa exportada", path]);
+    }
+
     Component.onCompleted: {
         Assistant.start();
         const dictated = VoiceInput.takeTranscript();
@@ -540,6 +580,12 @@ Item {
 
     Process {
         id: copyMessageProc
+
+        command: ["true"]
+    }
+
+    Process {
+        id: exportProc
 
         command: ["true"]
     }
@@ -725,6 +771,54 @@ Item {
                     icon: "add_comment"
                     accessibleName: Tr.tr("New or resume DSH session")
                     onClicked: sessionsPopup.opened ? sessionsPopup.close() : sessionsPopup.open()
+                }
+
+                IconButton {
+
+                    scale: root.uiScale
+                    id: chatMenuButton
+
+                    icon: "more_vert"
+                    accessibleName: Tr.tr("Conversation actions")
+                    onClicked: chatMenu.opened ? chatMenu.close() : chatMenu.open()
+                }
+            }
+
+            Popup {
+                id: chatMenu
+
+                parent: root
+                x: Math.max(8, root.width - width - 8)
+                y: 56
+                width: Math.min(280, root.width - 16)
+                padding: 8
+                modal: false
+                focus: true
+                closePolicy: Popup.CloseOnEscape
+
+                background: StyledRect {
+                    radius: Tokens.rounding.medium
+                    color: Qt.alpha(Colours.palette.m3surfaceContainerHigh, 1)
+                }
+
+                contentItem: ColumnLayout {
+                    spacing: Tokens.spacing.extraSmall
+
+                    IconTextButton {
+                        scale: root.uiScale
+                        Layout.fillWidth: true
+                        icon: "content_copy"
+                        text: Tr.tr("Copy conversation")
+                        onClicked: root.copyTranscript()
+                    }
+
+                    IconTextButton {
+                        scale: root.uiScale
+                        Layout.fillWidth: true
+                        icon: "download"
+                        text: Tr.tr("Export Markdown")
+                        onClicked: root.exportTranscript()
+                    }
                 }
             }
 
