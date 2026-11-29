@@ -237,6 +237,7 @@ Item {
         StyledScrollBar.vertical: StyledScrollBar {
             flickable: list
             policy: ScrollBar.AlwaysOn
+            implicitWidth: Tokens.padding.small
         }
 
         delegate: Item {
@@ -400,6 +401,26 @@ Item {
         onClicked: {
             root.follow = true;
             root.scrollToBottom();
+        }
+    }
+
+    IconButton {
+        id: topButton
+        objectName: "scrollToTopButton"
+        anchors.right: parent.right
+        anchors.top: parent.top
+        anchors.margins: Tokens.padding.medium
+        z: 2
+        visible: list.contentY > 4
+        icon: "arrow_upward"
+        type: IconButton.Filled
+        isRound: true
+        accessibleName: Tr.tr("Scroll to top")
+
+        onClicked: {
+            root.follow = false;
+            list.contentY = 0;
+            list.forceActiveFocus();
         }
     }
 }
