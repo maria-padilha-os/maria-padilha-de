@@ -525,6 +525,19 @@ Item {
         target: Assistant
     }
 
+    Connections {
+        target: root.screenState
+
+        function onAssistantChanged(): void {
+            if (!root.screenState.assistant)
+                return;
+            Qt.callLater(() => {
+                transcript.follow = true;
+                transcript.scrollToBottom();
+            });
+        }
+    }
+
     Process {
         id: copyMessageProc
 
