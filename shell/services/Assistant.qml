@@ -19,6 +19,7 @@ Singleton {
     property var pendingQuestionOptions: []
     property var activityLog: []
     property string lastStop: ""
+    property int messageRevision: 0
     property string selectedModel: ""
     property string reasoningEffort: ""
     property var lastUsage: ({})
@@ -464,10 +465,11 @@ Singleton {
         const index = root.allMessages.findIndex(message => message.id === id);
         if (index < 0)
             return;
-        const all = root.allMessages.slice();
-        all[index] = Object.assign({}, all[index], patch);
-        root.allMessages = all;
-        root.messages = all.slice(-root.visibleHistory);
+        // Mutate the existing row and publish a revision. Replacing the array
+        // on every streamed token reset the whole ListView model and made the
+        // transcript flicker and jump.
+        Object.assign(root.allMessages[index], patch);
+        root.messageRevision += 1;
     }
 
     function expandMessage(id): void {

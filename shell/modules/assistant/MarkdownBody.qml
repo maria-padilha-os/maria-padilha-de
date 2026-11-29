@@ -10,7 +10,7 @@ ColumnLayout {
     property bool streaming: false
     property bool allowPrivileged: false
     property real fontScale: 0.92
-    property var segments: parse(text)
+    property var segments: root.streaming ? [] : parse(text)
 
     signal copyRequested(string text)
 
@@ -50,42 +50,67 @@ ColumnLayout {
             }];
     }
 
-    Repeater {
-        model: root.segments
+    // Streaming uses one TextEdit. Re-parsing the whole answer and rebuilding a
+    // Repeater for every token made the text flicker and the layout jump. The
+    // rich segments are created once, when the answer is complete.
+    TextEdit {
+        Layout.fillWidth: true
+        Layout.preferredHeight: contentHeight
+        visible: root.streaming
+        readOnly: true
+        selectByMouse: true
+        persistentSelection: true
+        text: root.text
+        textFormat: TextEdit.MarkdownText
+        wrapMode: TextEdit.Wrap
+        font: Tokens.font.body.builders.small.scale(root.fontScale).build()
+        color: Colours.palette.m3onSurface
+        selectionColor: Colours.palette.m3primary
+        selectedTextColor: Colours.palette.m3onPrimary
+    }
 
-        delegate: ColumnLayout {
-            id: segment
+    ColumnLayout {
+        Layout.fillWidth: true
+        visible: !root.streaming
+        spacing: Tokens.spacing.small
 
-            required property var modelData
+        Repeater {
+            model: root.segments
 
-            Layout.fillWidth: true
-            spacing: 0
+            delegate: ColumnLayout {
+                id: segment
 
-            TextEdit {
+                required property var modelData
+
                 Layout.fillWidth: true
-                Layout.preferredHeight: contentHeight
-                visible: segment.modelData.kind !== "code"
-                readOnly: true
-                selectByMouse: true
-                persistentSelection: true
-                text: segment.modelData.kind === "text" ? segment.modelData.text : ""
-                textFormat: TextEdit.MarkdownText
-                wrapMode: TextEdit.Wrap
-                font: Tokens.font.body.builders.small.scale(root.fontScale).build()
-                color: Colours.palette.m3onSurface
-                selectionColor: Colours.palette.m3primary
-                selectedTextColor: Colours.palette.m3onPrimary
-            }
+                spacing: 0
 
-            CodeBlock {
-                Layout.fillWidth: true
-                visible: segment.modelData.kind === "code"
-                code: segment.modelData.kind === "code" ? segment.modelData.code : ""
-                language: segment.modelData.kind === "code" ? segment.modelData.language : ""
-                streaming: root.streaming
-                allowPrivileged: root.allowPrivileged
+                TextEdit {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: contentHeight
+                    visible: segment.modelData.kind !== "code"
+                    readOnly: true
+                    selectByMouse: true
+                    persistentSelection: true
+                    text: segment.modelData.kind === "text" ? segment.modelData.text : ""
+                    textFormat: TextEdit.MarkdownText
+                    wrapMode: TextEdit.Wrap
+                    font: Tokens.font.body.builders.small.scale(root.fontScale).build()
+                    color: Colours.palette.m3onSurface
+                    selectionColor: Colours.palette.m3primary
+                    selectedTextColor: Colours.palette.m3onPrimary
+                }
 
-                onCopyRequested: text => root.copyRequested(text)
+                CodeBlock {
+                    Layout.fillWidth: true
+                    visible: segment.modelData.kind === "code"
+                    code: segment.modelData.kind === "code" ? segment.modelData.code : ""
+                    language: segment.modelData.kind === "code" ? segment.modelData.language : ""
+                    streaming: root.streaming
+                    allowPrivileged: root.allowPrivileged
+
+                    onCopyRequested: text => root.copyRequested(text)
+                }
             }
         }
     }

@@ -246,8 +246,14 @@ Item {
             required property var modelData
 
             readonly property bool fromUser: modelData.role === "user"
-            readonly property bool rich: !fromUser && modelData.rich === true
-            readonly property string bodyText: String(modelData.text || "")
+            readonly property bool rich: {
+                Assistant.messageRevision;
+                return !fromUser && modelData.rich === true;
+            }
+            readonly property string bodyText: {
+                Assistant.messageRevision;
+                return String(modelData.text || "");
+            }
             readonly property bool canExpand: !fromUser && !rich && bodyText.indexOf("```") >= 0
 
             width: list.width
@@ -299,7 +305,10 @@ Item {
                         MarkdownBody {
                             width: richLoader.width
                             text: row.bodyText
-                            streaming: row.modelData.streaming === true
+                            streaming: {
+                                Assistant.messageRevision;
+                                return row.modelData.streaming === true;
+                            }
                             fontScale: root.fontScale
                             allowPrivileged: !row.fromUser
 
