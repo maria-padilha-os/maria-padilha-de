@@ -8986,3 +8986,33 @@ msgstr "Retry last turn"
 #: modules/assistant/Transcript.qml
 msgid "Scroll to top"
 msgstr "Scroll to top"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Audio playing"
+msgstr "Audio playing"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Audio playing without media controls"
+msgstr "Audio playing without media controls"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "The application is not exposing an MPRIS player."
+msgstr "The application is not exposing an MPRIS player."
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Mute audio"
+msgstr "Mute audio"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Unmute audio"
+msgstr "Unmute audio"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Quit YouTube Music"
+msgstr "Quit YouTube Music"

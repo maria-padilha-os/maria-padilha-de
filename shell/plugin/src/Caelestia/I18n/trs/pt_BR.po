@@ -9017,3 +9017,33 @@ msgstr "Tentar novamente o último turno"
 #: modules/assistant/Transcript.qml
 msgid "Scroll to top"
 msgstr "Ir para o topo"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Audio playing"
+msgstr "Áudio reproduzindo"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Audio playing without media controls"
+msgstr "Áudio reproduzindo sem controles de mídia"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "The application is not exposing an MPRIS player."
+msgstr "O aplicativo não está expondo um player MPRIS."
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Mute audio"
+msgstr "Silenciar áudio"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Unmute audio"
+msgstr "Reativar áudio"
+
+#: modules/bar/components/Media.qml
+#: modules/bar/popouts/Media.qml
+msgid "Quit YouTube Music"
+msgstr "Encerrar YouTube Music"

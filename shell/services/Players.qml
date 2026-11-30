@@ -4,6 +4,7 @@ import QtQml
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Mpris
+import Quickshell.Services.Pipewire
 import Caelestia
 import Caelestia.Config
 import Caelestia.I18n
@@ -199,6 +200,59 @@ Singleton {
         target: root.active
     }
 
+    // YouTube Music for Desktop closes its window into the tray without
+    // quitting, leaving a PipeWire stream with no MPRIS player. Kill that
+    // orphan after a short grace period; a normal running app has MPRIS.
+    property var youtubeStreams: []
+
+    function refreshYoutubeStreams(): void {
+        root.youtubeStreams = Pipewire.nodes.values.filter(node => {
+            if (!node || !node.isStream || !node.audio)
+                return false;
+            const name = String(node.properties?.["application.name"] || node.properties?.["application.process.binary"] || "");
+            return name === "YouTube Music for Desktop" || name.indexOf("youtube-music") >= 0;
+        });
+    }
+
+    function quitYoutube(): void {
+        Quickshell.execDetached(["pkill", "-f", "/usr/lib/youtube-music-for-desktop/youtube-music-for-desktop.js"]);
+        Qt.callLater(() => {
+            root.refreshYoutubeStreams();
+            root.checkOrphanYoutube();
+        });
+    }
+
+    function checkOrphanYoutube(): void {
+        if (root.list.length > 0 || root.youtubeStreams.length === 0) {
+            orphanTimer.stop();
+            return;
+        }
+        orphanTimer.restart();
+    }
+
+    onListChanged: root.checkOrphanYoutube()
+    onYoutubeStreamsChanged: root.checkOrphanYoutube()
+
+    Connections {
+        target: Pipewire.nodes
+        function onValuesChanged(): void {
+            root.refreshYoutubeStreams();
+        }
+    }
+
+    Component.onCompleted: root.refreshYoutubeStreams()
+
+    Timer {
+        id: orphanTimer
+
+        interval: 1800
+        repeat: false
+        onTriggered: {
+            if (root.list.length === 0 && root.youtubeStreams.length > 0)
+                root.quitYoutube();
+        }
+    }
+
     PersistentProperties {
         id: props
 
@@ -291,6 +345,18 @@ Singleton {
 
         function list(): string {
             return root.list.map(p => root.getIdentity(p)).join("\n");
+        }
+
+        function hiddenAudio(): string {
+            return Audio.streams.map(stream => Audio.getStreamName(stream)).join("\n");
+        }
+
+        function youtubeStreams(): string {
+            return root.youtubeStreams.map(stream => Audio.getStreamName(stream)).join("\n");
+        }
+
+        function quitYoutube(): void {
+            root.quitYoutube();
         }
 
         function play(): void {

@@ -18,6 +18,7 @@ ColumnLayout {
     readonly property MprisPlayer player: Players.active
     readonly property list<MprisPlayer> players: Players.list
     readonly property bool hasPlayer: !!player
+    readonly property bool hasHiddenAudio: !hasPlayer && Audio.streams.length > 0
     readonly property bool playing: player?.isPlaying ?? false
     readonly property bool canSeek: Players.canSeek(player)
     readonly property bool canVolume: Players.canSetVolume(player)
@@ -87,7 +88,7 @@ ColumnLayout {
         Layout.topMargin: Tokens.spacing.medium
         Layout.bottomMargin: Tokens.spacing.small
         spacing: Tokens.spacing.small
-        visible: !root.hasPlayer
+        visible: !root.hasPlayer && !root.hasHiddenAudio
 
         StyledRect {
             Layout.alignment: Qt.AlignHCenter
@@ -119,6 +120,65 @@ ColumnLayout {
             font: Tokens.font.body.small
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.Wrap
+        }
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        Layout.topMargin: Tokens.spacing.medium
+        spacing: Tokens.spacing.small
+        visible: root.hasHiddenAudio
+
+        StyledText {
+            Layout.alignment: Qt.AlignHCenter
+            text: Tr.tr("Audio playing without media controls")
+            font: Tokens.font.title.small
+            color: Colours.palette.m3onSurface
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+        }
+
+        StyledText {
+            Layout.fillWidth: true
+            text: Tr.tr("The application is not exposing an MPRIS player.")
+            color: Colours.palette.m3onSurfaceVariant
+            font: Tokens.font.body.small
+            horizontalAlignment: Text.AlignHCenter
+            wrapMode: Text.Wrap
+        }
+
+        Repeater {
+            model: Audio.streams
+
+            RowLayout {
+                required property var modelData
+
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.small
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Audio.getStreamName(modelData)
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.body.small
+                    elide: Text.ElideRight
+                }
+
+                IconButton {
+                    icon: Audio.getStreamMuted(modelData) ? "volume_off" : "volume_up"
+                    type: IconButton.Tonal
+                    accessibleName: Audio.getStreamMuted(modelData) ? Tr.tr("Unmute audio") : Tr.tr("Mute audio")
+                    onClicked: Audio.setStreamMuted(modelData, !Audio.getStreamMuted(modelData))
+                }
+            }
+        }
+
+        IconTextButton {
+            Layout.fillWidth: true
+            visible: Players.youtubeStreams.length > 0
+            icon: "power_settings_new"
+            text: Tr.tr("Quit YouTube Music")
+            onClicked: Players.quitYoutube()
         }
     }
 

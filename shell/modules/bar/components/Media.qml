@@ -14,11 +14,13 @@ Item {
 
     readonly property var player: Players.active
     readonly property bool hasPlayer: !!player
+    readonly property bool hasHiddenAudio: !hasPlayer && Audio.streams.length > 0
+    readonly property var hiddenStream: hasHiddenAudio ? Audio.streams[0] : null
     readonly property bool playing: player?.isPlaying ?? false
     readonly property real progress: Players.progress(player)
     readonly property real artSize: Tokens.sizes.bar.innerWidth - Tokens.padding.small
-    readonly property string title: Players.getTrackTitle(player, Tr.tr("Nothing playing"))
-    readonly property string subtitle: Players.getTrackArtist(player, Tr.tr("No active media player"))
+    readonly property string title: hasPlayer ? Players.getTrackTitle(player, Tr.tr("Nothing playing")) : (hasHiddenAudio ? Tr.tr("Audio playing") : Tr.tr("Nothing playing"))
+    readonly property string subtitle: hasPlayer ? Players.getTrackArtist(player, Tr.tr("No active media player")) : (hasHiddenAudio ? Audio.getStreamName(hiddenStream) : Tr.tr("No active media player"))
 
     implicitWidth: Tokens.sizes.bar.innerWidth
     implicitHeight: artSize + Tokens.spacing.extraSmall + Tokens.padding.extraSmall
@@ -69,7 +71,7 @@ Item {
         height: root.artSize
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        text: "music_off"
+        text: root.hasHiddenAudio ? "music_note" : "music_off"
         color: Colours.palette.m3onSurfaceVariant
         fontStyle: Tokens.font.icon.builders.small.build()
         visible: !root.hasPlayer
