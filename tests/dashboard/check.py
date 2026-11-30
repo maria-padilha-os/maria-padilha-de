@@ -62,7 +62,7 @@ def main() -> int:
         "minimumWidth:",
     ))
     require("Content.qml", (
-        "Math.max(view.implicitWidth, tabs.minimumWidth)",
+        "Math.max(view.implicitWidth, tabsLoader.item?.minimumWidth ?? 0)",
     ))
     require("ExtensionTab.qml", (
         "minimumWidth",

@@ -23,6 +23,7 @@ Item {
     property real prependHeight: 0
     property int prependIndex: -1
     property bool holdingPosition: false
+    property int pinAttempts: 0
     property string highlightId: ""
     property int searchIndex: -1
 
@@ -30,39 +31,85 @@ Item {
         id: messageModel
     }
 
+    function rowFor(message): var {
+        return {
+            msgId: String(message.id || ""),
+            msgRole: String(message.role || ""),
+            msgText: String(message.text || ""),
+            msgRich: message.rich === true,
+            msgStreaming: message.streaming === true
+        };
+    }
+
+    function updateRow(index, message): void {
+        const incoming = rowFor(message);
+        const current = messageModel.get(index);
+        if (current.msgId !== incoming.msgId)
+            messageModel.setProperty(index, "msgId", incoming.msgId);
+        if (current.msgRole !== incoming.msgRole)
+            messageModel.setProperty(index, "msgRole", incoming.msgRole);
+        if (current.msgText !== incoming.msgText)
+            messageModel.setProperty(index, "msgText", incoming.msgText);
+        if (current.msgRich !== incoming.msgRich)
+            messageModel.setProperty(index, "msgRich", incoming.msgRich);
+        if (current.msgStreaming !== incoming.msgStreaming)
+            messageModel.setProperty(index, "msgStreaming", incoming.msgStreaming);
+    }
+
+    function appendRows(messages): void {
+        for (let i = 0; i < messages.length; ++i)
+            messageModel.append(rowFor(messages[i]));
+    }
+
     function syncMessageModel(): void {
-        // Empty assistant placeholders are not rows. Filtering them also
-        // removes their ListView spacing, which was the source of the blank
-        // band between the last message and the composer.
-        const next = (root.messages || []).filter(message => String(message.text || "").trim().length > 0);
-        if (messageModel.count !== next.length) {
-            messageModel.clear();
-            for (let i = 0; i < next.length; i++) {
-                const message = next[i];
-                messageModel.append({
-                    msgId: String(message.id || ""),
-                    msgRole: String(message.role || ""),
-                    msgText: String(message.text || ""),
-                    msgRich: message.rich === true,
-                    msgStreaming: message.streaming === true
-                });
-            }
+        // Keep the streaming assistant placeholder in the model. Dropping it
+        // used to change the row count on the first token, which rebuilt every
+        // row, reset the scroll position and made the transcript jump.
+        const next = (root.messages || []).filter(message => {
+            const text = String(message.text || "").trim();
+            return text.length > 0 || (message.role === "assistant" && message.streaming === true);
+        });
+
+        if (messageModel.count === 0) {
+            appendRows(next);
             return;
         }
-        for (let i = 0; i < next.length; i++) {
-            const current = messageModel.get(i);
-            const incoming = next[i];
-            if (current.msgId !== String(incoming.id || "") || current.msgText !== String(incoming.text || "") || current.msgRich !== (incoming.rich === true) || current.msgStreaming !== (incoming.streaming === true)) {
-                messageModel.setProperty(i, "msgId", String(incoming.id || ""));
-                messageModel.setProperty(i, "msgRole", String(incoming.role || ""));
-                messageModel.setProperty(i, "msgText", String(incoming.text || ""));
-                messageModel.setProperty(i, "msgRich", incoming.rich === true);
-                messageModel.setProperty(i, "msgStreaming", incoming.streaming === true);
+
+        if (next.length < messageModel.count) {
+            messageModel.clear();
+            appendRows(next);
+            return;
+        }
+
+        const firstId = String(next[0].id || "");
+        if (messageModel.get(0).msgId !== firstId) {
+            // Older-history pages are inserted before the existing model.
+            let anchor = -1;
+            for (let i = 0; i < next.length; ++i) {
+                if (String(next[i].id || "") === messageModel.get(0).msgId) {
+                    anchor = i;
+                    break;
+                }
+            }
+            if (anchor > 0) {
+                for (let i = anchor - 1; i >= 0; --i)
+                    messageModel.insert(0, rowFor(next[i]));
+            } else {
+                messageModel.clear();
+                appendRows(next);
+                return;
             }
         }
+
+        const common = Math.min(messageModel.count, next.length);
+        for (let i = 0; i < common; ++i)
+            updateRow(i, next[i]);
+        for (let i = common; i < next.length; ++i)
+            messageModel.append(rowFor(next[i]));
     }
 
     readonly property ListView view: list
+    readonly property int modelCount: messageModel.count
     readonly property real maxY: Math.max(0, list.contentHeight - list.height)
     readonly property bool atBottom: list.contentY >= maxY - 2
     readonly property bool atTop: list.atYBeginning
@@ -125,7 +172,31 @@ Item {
     function forceEnd(): void {
         if (list.count === 0)
             return;
+        list.cancelFlick();
         list.positionViewAtEnd();
+        list.forceLayout();
+    }
+
+    function startPinRetry(): void {
+        if (!root.follow || root.holdingPosition || Assistant.streaming)
+            return;
+        root.pinAttempts = 5;
+        pinRetry.restart();
+    }
+
+    Timer {
+        id: pinRetry
+
+        interval: 70
+        repeat: true
+        onTriggered: {
+            if (!root.follow || root.atBottom || root.pinAttempts <= 0) {
+                pinRetry.stop();
+                return;
+            }
+            root.pinAttempts--;
+            root.forceEnd();
+        }
     }
 
     function pinBottom(): void {
@@ -142,6 +213,7 @@ Item {
         root.positioning = true;
         root.forceEnd();
         followTick.restart();
+        root.startPinRetry();
         Qt.callLater(() => {
             root.pinBottom();
             root.positioning = false;
@@ -239,6 +311,7 @@ Item {
     onSessionKeyChanged: {
         root.follow = true;
         root.scheduleFollow();
+        root.startPinRetry();
     }
     onMessagesChanged: root.syncMessageModel()
     Component.onCompleted: {
@@ -294,9 +367,9 @@ Item {
             required property bool msgStreaming
 
             readonly property bool fromUser: msgRole === "user"
-            readonly property bool rich: !fromUser && msgRich
+            readonly property bool rich: !fromUser && msgRich && !msgStreaming
             readonly property string bodyText: msgText
-            readonly property bool canExpand: !fromUser && !rich && bodyText.indexOf("```") >= 0
+            readonly property bool canExpand: !fromUser && !rich && !msgStreaming && bodyText.indexOf("```") >= 0
             readonly property bool highlighted: msgId !== "" && msgId === root.highlightId
 
             width: list.width
@@ -308,6 +381,7 @@ Item {
                 width: row.width
                 height: (row.rich ? richLoader.height : plainBody.implicitHeight) + Tokens.padding.medium * 2
                 radius: Tokens.rounding.medium
+                visible: row.bodyText.trim().length > 0
                 color: row.fromUser ? Colours.palette.m3secondaryContainer : Colours.tPalette.m3surfaceContainerHigh
                 border.width: row.highlighted ? 2 : 0
                 border.color: Colours.palette.m3primary
@@ -350,10 +424,7 @@ Item {
                         MarkdownBody {
                             width: richLoader.width
                             text: row.bodyText
-                            streaming: {
-                                Assistant.messageRevision;
-                                return row.msgStreaming === true;
-                            }
+                            streaming: false
                             fontScale: root.fontScale
                             allowPrivileged: !row.fromUser
 
@@ -410,11 +481,21 @@ Item {
             }
         }
 
-        onCountChanged: root.scheduleFollow()
+        onCountChanged: {
+            root.scheduleFollow();
+            if (!Assistant.streaming)
+                root.startPinRetry();
+        }
         onContentHeightChanged: {
             root.clampOverflow();
-            if (root.follow)
+            // Do not pin on every streamed token. Content height changes
+            // continuously while the answer grows; repositioning on each one
+            // caused lag and pulled the viewport while the user was reading.
+            if (root.follow && !Assistant.streaming) {
                 followTick.restart();
+                if (!pinRetry.running)
+                    root.startPinRetry();
+            }
         }
         onMovementStarted: {
             if (!root.positioning)

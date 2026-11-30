@@ -521,7 +521,7 @@ Singleton {
 
     function restoreSession(id: string): bool {
         const entry = root.sessionCache[id];
-        if (!entry)
+        if (!entry || !entry.allMessages || entry.allMessages.length === 0)
             return false;
         root.sessionId = id;
         root.sessionTitle = entry.sessionTitle || "";
@@ -697,7 +697,7 @@ Singleton {
         if (!id)
             return;
         AssistantSettings.lastSessionId = id;
-        if (root.streaming || id === root.sessionId)
+        if (root.streaming || (id === root.sessionId && root.allMessages.length > 0))
             return;
         root.snapshotSession();
         const isAgent = asAgent === undefined ? root.agentSessions.some(agent => agent.id === id) : !!asAgent;

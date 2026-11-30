@@ -68,7 +68,7 @@ Item {
     readonly property var pickerSessions: {
         Assistant.pinned;
         const query = sessionSearch.text.trim().toLowerCase();
-        const visible = Assistant.sessions.filter(session => root.showArchived || !Assistant.isArchived(session.id));
+        const visible = Assistant.sessions.filter(session => root.showArchived || !Assistant.isArchived(session.id) || session.owned);
         const filtered = query.length === 0 ? visible : visible.filter(session => String(Assistant.sessionTitleFor(session.id, session.title)).toLowerCase().includes(query));
         return filtered.slice().sort((a, b) => Number(Assistant.isPinned(b.id)) - Number(Assistant.isPinned(a.id)));
     }
@@ -158,7 +158,7 @@ Item {
 
     function pickerMatches(): var {
         const query = pickerSearch.text.trim().toLowerCase();
-        const visible = Assistant.sessions.filter(session => root.showArchived || !Assistant.isArchived(session.id));
+        const visible = Assistant.sessions.filter(session => root.showArchived || !Assistant.isArchived(session.id) || session.owned);
         const filtered = query.length === 0 ? visible : visible.filter(session => String(Assistant.sessionTitleFor(session.id, session.title)).toLowerCase().includes(query));
         return filtered.slice().sort((a, b) => Number(Assistant.isPinned(b.id)) - Number(Assistant.isPinned(a.id)));
     }
@@ -561,6 +561,10 @@ Item {
             if (Assistant.streaming)
                 return;
             root.focusComposer();
+            if (transcript && transcript.follow) {
+                transcript.scheduleFollow();
+                transcript.startPinRetry();
+            }
             if (Assistant.lastStop === "complete" && root.queuedMessages.length > 0)
                 Qt.callLater(() => root.sendQueued());
         }

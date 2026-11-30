@@ -50,6 +50,9 @@ contains "$backend" 'command == "older"' && ok 'backend accepts older-history re
 contains "$content" 'loadOlderMessages' && ok 'Content wires the older-history button' || bad 'Content wires the older-history button'
 contains "$transcript" 'readonly property bool atTop' && ok 'transcript exposes the top position' || bad 'transcript exposes the top position'
 contains "$content" 'transcript.atTop' && ok 'older-history button only appears at the top' || bad 'older-history button only appears at the top'
+contains "$transcript" 'function syncMessageModel' && ok 'transcript keeps an incremental model' || bad 'transcript keeps an incremental model'
+contains "$content" 'session.owned' && ok 'owned dsh-tui sessions remain reachable' || bad 'owned dsh-tui sessions remain reachable'
+contains "$content" 'Tr.tr("Thinking…")' && ok 'the thinking indicator is explicit' || bad 'the thinking indicator is explicit'
 contains "$content" 'onHistoryOlderLoaded' && ok 'Content restores position after prepending' || bad 'Content restores position after prepending'
 contains "$content" 'onExpandRequested' && ok 'Content wires historical code expansion' || bad 'Content wires historical code expansion'
 

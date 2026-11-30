@@ -8950,3 +8950,39 @@ msgstr "Load earlier messages"
 #: modules/assistant/Transcript.qml
 msgid "Abrir código executável"
 msgstr "Open executable code"
+
+#: modules/assistant/Content.qml
+msgid "Conversation actions"
+msgstr "Conversation actions"
+
+#: modules/assistant/Content.qml
+msgid "Copy conversation"
+msgstr "Copy conversation"
+
+#: modules/assistant/Content.qml
+msgid "Edit queued message"
+msgstr "Edit queued message"
+
+#: modules/assistant/Content.qml
+msgid "Export Markdown"
+msgstr "Export Markdown"
+
+#: modules/assistant/Content.qml
+msgid "Find in conversation"
+msgstr "Find in conversation"
+
+#: modules/assistant/Content.qml
+msgid "Next match"
+msgstr "Next match"
+
+#: modules/assistant/Content.qml
+msgid "Previous match"
+msgstr "Previous match"
+
+#: modules/assistant/Content.qml
+msgid "Retry last turn"
+msgstr "Retry last turn"
+
+#: modules/assistant/Transcript.qml
+msgid "Scroll to top"
+msgstr "Scroll to top"

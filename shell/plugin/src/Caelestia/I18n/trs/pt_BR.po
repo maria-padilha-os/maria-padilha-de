@@ -348,7 +348,7 @@ msgstr "Sessão do agente — somente leitura"
 
 #: modules/assistant/Content.qml
 msgid "Read-only session — start a new chat"
-msgstr "Read-only session — start a new chat"
+msgstr "Sessão somente leitura — inicie uma nova conversa"
 
 #: modules/assistant/Content.qml
 msgid "Type while the assistant works — Enter queues"
@@ -8981,3 +8981,39 @@ msgstr "Carregar mensagens anteriores"
 #: modules/assistant/Transcript.qml
 msgid "Abrir código executável"
 msgstr "Abrir código executável"
+
+#: modules/assistant/Content.qml
+msgid "Conversation actions"
+msgstr "Ações da conversa"
+
+#: modules/assistant/Content.qml
+msgid "Copy conversation"
+msgstr "Copiar conversa"
+
+#: modules/assistant/Content.qml
+msgid "Edit queued message"
+msgstr "Editar mensagem na fila"
+
+#: modules/assistant/Content.qml
+msgid "Export Markdown"
+msgstr "Exportar Markdown"
+
+#: modules/assistant/Content.qml
+msgid "Find in conversation"
+msgstr "Buscar na conversa"
+
+#: modules/assistant/Content.qml
+msgid "Next match"
+msgstr "Próxima ocorrência"
+
+#: modules/assistant/Content.qml
+msgid "Previous match"
+msgstr "Ocorrência anterior"
+
+#: modules/assistant/Content.qml
+msgid "Retry last turn"
+msgstr "Tentar novamente o último turno"
+
+#: modules/assistant/Transcript.qml
+msgid "Scroll to top"
+msgstr "Ir para o topo"
