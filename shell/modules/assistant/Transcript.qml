@@ -35,14 +35,9 @@ Item {
     signal copyRequested(string text)
     signal expandRequested(string id)
 
-    // Own the wheel at the transcript level. Relying on the ListView or on a
-    // delegate TextEdit to forward it made scrolling depend on what was under
-    // the pointer.
-    WheelHandler {
-        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
-        grabPermissions: PointerHandler.CanTakeOverFromAnything
-        onWheel: event => root.wheelScroll(event)
-    }
+    // Let ListView/Flickable consume the wheel natively. Intercepting every
+    // wheel event and assigning contentY manually bypassed Qt's kinetic
+    // scrolling and made long transcripts feel laggy.
 
     function clampBottom(): void {
         const max = Math.max(0, list.contentHeight - list.height);
@@ -80,11 +75,10 @@ Item {
     function forceEnd(): void {
         if (list.count === 0)
             return;
-        // Let ListView place the end using its actual delegates. Setting
-        // contentY from the estimated contentHeight can point the viewport at
-        // empty space even though no row is visible there.
-        list.positionViewAtEnd();
-        list.forceLayout();
+        // Follow with a cheap contentY assignment. positionViewAtEnd() +
+        // forceLayout() on every streamed token forced a full layout pass and
+        // caused visible scroll stutter.
+        list.contentY = Math.max(0, list.contentHeight - list.height);
     }
 
     function scrollToBottom(): void {
@@ -171,14 +165,6 @@ Item {
         return false;
     }
 
-    function wheelScroll(event): void {
-        const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y * 0.6;
-        if (delta > 0)
-            root.breakFollow();
-        list.contentY = Math.max(0, Math.min(list.contentY - delta, root.maxY));
-        event.accepted = true;
-    }
-
     function beginPrepend(): void {
         root.holdingPosition = true;
         root.follow = false;
@@ -243,7 +229,8 @@ Item {
         interactive: true
         activeFocusOnTab: true
         model: root.messages
-        cacheBuffer: 120
+        cacheBuffer: 600
+        reuseItems: true
 
         Keys.onPressed: event => {
             if (event.key === Qt.Key_PageUp) {
@@ -413,13 +400,9 @@ Item {
         onContentYChanged: {
             if (!root.holdingPosition)
                 root.clampOverflow();
-            const y = list.contentY;
-            root.lastContentY = y;
+            root.lastContentY = list.contentY;
             if (root.holdingPosition || root.positioning)
                 return;
-            // contentY also jumps while ListView recalculates heights and
-            // delegates. That is not a user scroll: wheel/drag explicitly call
-            // breakFollow(), so follow must survive layout churn here.
             if (root.atBottom)
                 root.follow = true;
         }
