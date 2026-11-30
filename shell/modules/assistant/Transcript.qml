@@ -89,10 +89,11 @@ Item {
     function forceEnd(): void {
         if (list.count === 0)
             return;
-        // Follow with a cheap contentY assignment. positionViewAtEnd() +
-        // forceLayout() on every streamed token forced a full layout pass and
-        // caused visible scroll stutter.
-        list.contentY = Math.max(0, list.contentHeight - list.height);
+        // positionViewAtEnd() uses the actual delegates. Assigning contentY
+        // from an estimated contentHeight could leave the opening viewport on
+        // blank space even though messages existed.
+        list.positionViewAtEnd();
+        list.forceLayout();
     }
 
     function scrollToBottom(): void {

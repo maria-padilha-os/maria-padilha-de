@@ -465,10 +465,13 @@ Singleton {
         const index = root.allMessages.findIndex(message => message.id === id);
         if (index < 0)
             return;
-        // Mutate the existing row and publish a revision. Replacing the array
-        // on every streamed token reset the whole ListView model and made the
-        // transcript flicker and jump.
-        Object.assign(root.allMessages[index], patch);
+        // Replace the row and publish the array again. The ListView keeps a
+        // copy of the model entries, so mutating an object in place can leave
+        // a streamed answer invisible until the session is reopened.
+        const all = root.allMessages.slice();
+        all[index] = Object.assign({}, all[index], patch);
+        root.allMessages = all;
+        root.messages = all.slice(-root.visibleHistory);
         root.messageRevision += 1;
     }
 
