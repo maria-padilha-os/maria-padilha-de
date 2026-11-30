@@ -110,15 +110,14 @@ Item {
         if (list.count === 0)
             return;
         list.positionViewAtEnd();
-        root.pinBottom();
     }
 
     function pinBottom(): void {
         if (!root.follow || root.holdingPosition)
             return;
-        const max = Math.max(0, list.contentHeight - list.height);
-        if (Math.abs(list.contentY - max) > 0.5)
-            list.contentY = max;
+        // Do not assign contentY from contentHeight: ListView's estimate can
+        // be larger than the instantiated rows and leaves a blank viewport.
+        list.positionViewAtEnd();
     }
 
     function scrollToBottom(): void {
@@ -136,7 +135,7 @@ Item {
     Timer {
         id: followTick
 
-        interval: 40
+        interval: 80
         repeat: false
         onTriggered: root.pinBottom()
     }
