@@ -26,6 +26,26 @@ Item {
     property string highlightId: ""
     property int searchIndex: -1
 
+    ListModel {
+        id: messageModel
+    }
+
+    function syncMessageModel(): void {
+        const next = root.messages || [];
+        if (messageModel.count !== next.length) {
+            messageModel.clear();
+            for (let i = 0; i < next.length; i++)
+                messageModel.append({ payload: next[i] });
+            return;
+        }
+        for (let i = 0; i < next.length; i++) {
+            const current = messageModel.get(i).payload;
+            const incoming = next[i];
+            if (!current || current.id !== incoming.id || String(current.text || "") !== String(incoming.text || "") || current.rich !== incoming.rich || current.streaming !== incoming.streaming)
+                messageModel.setProperty(i, "payload", incoming);
+        }
+    }
+
     readonly property ListView view: list
     readonly property real maxY: Math.max(0, list.contentHeight - list.height)
     readonly property bool atBottom: list.contentY >= maxY - 2
@@ -89,11 +109,16 @@ Item {
     function forceEnd(): void {
         if (list.count === 0)
             return;
-        // positionViewAtEnd() uses the actual delegates. Assigning contentY
-        // from an estimated contentHeight could leave the opening viewport on
-        // blank space even though messages existed.
         list.positionViewAtEnd();
-        list.forceLayout();
+        root.pinBottom();
+    }
+
+    function pinBottom(): void {
+        if (!root.follow || root.holdingPosition)
+            return;
+        const max = Math.max(0, list.contentHeight - list.height);
+        if (Math.abs(list.contentY - max) > 0.5)
+            list.contentY = max;
     }
 
     function scrollToBottom(): void {
@@ -101,53 +126,25 @@ Item {
             return;
         root.positioning = true;
         root.forceEnd();
-        settle.restart();
-    }
-
-    Timer {
-        id: settle
-
-        interval: 220
-        repeat: false
-        onTriggered: {
-            if (root.follow) {
-                root.forceEnd();
-                root.ensureVisible();
-            }
-        }
-    }
-
-    Timer {
-        id: chase
-
-        interval: 80
-        repeat: false
-        onTriggered: {
-            if (!root.follow)
-                return;
-            root.forceEnd();
-        }
-    }
-
-    Timer {
-        id: slowSettle
-
-        interval: 900
-        repeat: false
-        onTriggered: {
-            if (root.follow) {
-                root.forceEnd();
-                root.ensureVisible();
-            }
+        followTick.restart();
+        Qt.callLater(() => {
+            root.pinBottom();
             root.positioning = false;
-        }
+        });
+    }
+
+    Timer {
+        id: followTick
+
+        interval: 40
+        repeat: false
+        onTriggered: root.pinBottom()
     }
 
     function scheduleFollow(): void {
         if (!root.follow)
             return;
-        Qt.callLater(() => root.scrollToBottom());
-        slowSettle.restart();
+        followTick.restart();
     }
 
     function breakFollow(): void {
@@ -183,9 +180,7 @@ Item {
     function beginPrepend(): void {
         root.holdingPosition = true;
         root.follow = false;
-        settle.stop();
-        slowSettle.stop();
-        chase.stop();
+        followTick.stop();
     }
 
     function preserveIndex(index: int): void {
@@ -230,7 +225,11 @@ Item {
         root.follow = true;
         root.scheduleFollow();
     }
-    Component.onCompleted: root.scheduleFollow()
+    onMessagesChanged: root.syncMessageModel()
+    Component.onCompleted: {
+        root.syncMessageModel();
+        root.scheduleFollow();
+    }
 
     ListView {
         id: list
@@ -243,7 +242,7 @@ Item {
         flickableDirection: Flickable.VerticalFlick
         interactive: true
         activeFocusOnTab: true
-        model: root.messages
+        model: messageModel
         cacheBuffer: 600
         reuseItems: true
 
@@ -273,19 +272,19 @@ Item {
         delegate: Item {
             id: row
 
-            required property var modelData
+            required property var payload
 
-            readonly property bool fromUser: modelData.role === "user"
+            readonly property bool fromUser: payload.role === "user"
             readonly property bool rich: {
                 Assistant.messageRevision;
-                return !fromUser && modelData.rich === true;
+                return !fromUser && payload.rich === true;
             }
             readonly property string bodyText: {
                 Assistant.messageRevision;
-                return String(modelData.text || "");
+                return String(payload.text || "");
             }
             readonly property bool canExpand: !fromUser && !rich && bodyText.indexOf("```") >= 0
-            readonly property bool highlighted: modelData.id !== undefined && String(modelData.id) === root.highlightId
+            readonly property bool highlighted: payload.id !== undefined && String(payload.id) === root.highlightId
 
             width: list.width
             height: bodyText.trim().length === 0 ? 0 : bubble.height
@@ -340,7 +339,7 @@ Item {
                             text: row.bodyText
                             streaming: {
                                 Assistant.messageRevision;
-                                return row.modelData.streaming === true;
+                                return row.payload.streaming === true;
                             }
                             fontScale: root.fontScale
                             allowPrivileged: !row.fromUser
@@ -358,7 +357,7 @@ Item {
                     visible: row.canExpand
                     icon: "code"
                     accessibleName: Tr.tr("Abrir código executável")
-                    onClicked: root.expandRequested(row.modelData.id)
+                    onClicked: root.expandRequested(row.payload.id)
                 }
 
                 Item {
@@ -402,7 +401,7 @@ Item {
         onContentHeightChanged: {
             root.clampOverflow();
             if (root.follow)
-                chase.restart();
+                followTick.restart();
         }
         onMovementStarted: {
             if (!root.positioning)
