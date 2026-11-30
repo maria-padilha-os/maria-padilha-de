@@ -24,6 +24,7 @@ Item {
     property int historyIndex: -1
     property string historyDraft: ""
     property var queuedMessages: []
+    property int queueEditIndex: -1
     property var attachmentPaths: []
     readonly property bool working: Assistant.streaming
     property bool activityExpanded: false
@@ -403,6 +404,56 @@ Item {
         Assistant.send(item.text || "", item.attachments || []);
     }
 
+    function editQueued(index: int): void {
+        if (index < 0 || index >= root.queuedMessages.length)
+            return;
+        root.queueEditIndex = index;
+        queueEditField.text = root.queuedMessages[index].text || "";
+        queueEditPopup.open();
+        Qt.callLater(() => queueEditField.forceActiveFocus());
+    }
+
+    function saveQueued(): void {
+        if (root.queueEditIndex < 0 || root.queueEditIndex >= root.queuedMessages.length)
+            return;
+        const next = root.queuedMessages.slice();
+        next[root.queueEditIndex] = Object.assign({}, next[root.queueEditIndex], { text: queueEditField.text });
+        root.queuedMessages = next;
+        root.queueEditIndex = -1;
+        queueEditPopup.close();
+    }
+
+    function removeQueued(index: int): void {
+        if (index < 0 || index >= root.queuedMessages.length)
+            return;
+        const next = root.queuedMessages.slice();
+        next.splice(index, 1);
+        root.queuedMessages = next;
+        root.queueEditIndex = -1;
+        queueEditPopup.close();
+    }
+
+    function canRetry(): bool {
+        if (Assistant.streaming || Assistant.sessionOwned || root.viewingAgent || !Assistant.ready)
+            return false;
+        if (Assistant.lastStop !== "error" && Assistant.lastStop !== "cancelled")
+            return false;
+        return Assistant.allMessages.some(message => message.role === "user" && String(message.text || "").trim().length > 0);
+    }
+
+    function retryLast(): void {
+        if (!root.canRetry())
+            return;
+        for (let i = Assistant.allMessages.length - 1; i >= 0; i--) {
+            const message = Assistant.allMessages[i];
+            if (message.role === "user" && String(message.text || "").trim().length > 0) {
+                Assistant.send(message.text, message.attachments || []);
+                chatMenu.close();
+                return;
+            }
+        }
+    }
+
     function addAttachment(path: string): void {
         if (root.attachmentPaths.length >= 4 || root.attachmentPaths.indexOf(path) !== -1)
             return;
@@ -691,6 +742,73 @@ Item {
         onAccepted: path => root.addAttachment(path)
     }
 
+    Popup {
+        id: queueEditPopup
+
+        parent: root
+        x: Math.max(8, (root.width - width) / 2)
+        y: Math.max(8, (root.height - height) / 2)
+        width: Math.min(440, root.width - 16)
+        height: 156
+        padding: 12
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape
+        onClosed: root.queueEditIndex = -1
+
+        background: StyledRect {
+            radius: Tokens.rounding.medium
+            color: Colours.palette.m3surfaceContainerHigh
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Tokens.spacing.small
+
+            StyledText {
+                Layout.fillWidth: true
+                text: Tr.tr("Edit queued message")
+                color: Colours.palette.m3onSurface
+                font: Tokens.font.label.builders.small.scale(root.fontScale).build()
+            }
+
+            TextField {
+                id: queueEditField
+
+                Layout.fillWidth: true
+                color: Colours.palette.m3onSurface
+                placeholderTextColor: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.body.builders.small.scale(root.fontScale).build()
+                background: StyledRect {
+                    radius: Tokens.rounding.small
+                    color: Colours.palette.m3surfaceContainerHighest
+                }
+                onAccepted: root.saveQueued()
+                Keys.onEscapePressed: queueEditPopup.close()
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: Tokens.spacing.small
+
+                Item { Layout.fillWidth: true }
+
+                IconTextButton {
+                    scale: root.uiScale
+                    icon: "delete"
+                    text: Tr.tr("Remove")
+                    onClicked: root.removeQueued(root.queueEditIndex)
+                }
+
+                IconTextButton {
+                    scale: root.uiScale
+                    icon: "check"
+                    text: Tr.tr("Save")
+                    onClicked: root.saveQueued()
+                }
+            }
+        }
+    }
+
     ColumnLayout {
         id: chatColumn
 
@@ -892,6 +1010,15 @@ Item {
                         icon: "download"
                         text: Tr.tr("Export Markdown")
                         onClicked: root.exportTranscript()
+                    }
+
+                    IconTextButton {
+                        scale: root.uiScale
+                        Layout.fillWidth: true
+                        visible: root.canRetry()
+                        icon: "refresh"
+                        text: Tr.tr("Retry last turn")
+                        onClicked: root.retryLast()
                     }
                 }
             }
@@ -1293,6 +1420,10 @@ Item {
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.label.builders.small.scale(root.fontScale).build()
                     elide: Text.ElideRight
+
+                    TapHandler {
+                        onTapped: root.editQueued(root.queuedMessages.length - 1)
+                    }
                 }
 
                 IconButton {
