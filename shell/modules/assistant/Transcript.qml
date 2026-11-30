@@ -35,9 +35,23 @@ Item {
     signal copyRequested(string text)
     signal expandRequested(string id)
 
-    // Let ListView/Flickable consume the wheel natively. Intercepting every
-    // wheel event and assigning contentY manually bypassed Qt's kinetic
-    // scrolling and made long transcripts feel laggy.
+    // The message TextEdits consume wheel events, so route the gesture to the
+    // ListView through its native flick physics instead of assigning contentY
+    // for every event.
+    WheelHandler {
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: event => {
+            const delta = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y;
+            if (delta === 0)
+                return;
+            if (delta > 0)
+                root.breakFollow();
+            // Positive wheel delta means scroll up; Flickable velocity has the
+            // opposite sign to contentY movement.
+            list.flick(0, -delta * 12);
+            event.accepted = true;
+        }
+    }
 
     function clampBottom(): void {
         const max = Math.max(0, list.contentHeight - list.height);
