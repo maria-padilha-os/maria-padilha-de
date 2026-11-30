@@ -31,18 +31,34 @@ Item {
     }
 
     function syncMessageModel(): void {
-        const next = root.messages || [];
+        // Empty assistant placeholders are not rows. Filtering them also
+        // removes their ListView spacing, which was the source of the blank
+        // band between the last message and the composer.
+        const next = (root.messages || []).filter(message => String(message.text || "").trim().length > 0);
         if (messageModel.count !== next.length) {
             messageModel.clear();
-            for (let i = 0; i < next.length; i++)
-                messageModel.append({ payload: next[i] });
+            for (let i = 0; i < next.length; i++) {
+                const message = next[i];
+                messageModel.append({
+                    msgId: String(message.id || ""),
+                    msgRole: String(message.role || ""),
+                    msgText: String(message.text || ""),
+                    msgRich: message.rich === true,
+                    msgStreaming: message.streaming === true
+                });
+            }
             return;
         }
         for (let i = 0; i < next.length; i++) {
-            const current = messageModel.get(i).payload;
+            const current = messageModel.get(i);
             const incoming = next[i];
-            if (!current || current.id !== incoming.id || String(current.text || "") !== String(incoming.text || "") || current.rich !== incoming.rich || current.streaming !== incoming.streaming)
-                messageModel.setProperty(i, "payload", incoming);
+            if (current.msgId !== String(incoming.id || "") || current.msgText !== String(incoming.text || "") || current.msgRich !== (incoming.rich === true) || current.msgStreaming !== (incoming.streaming === true)) {
+                messageModel.setProperty(i, "msgId", String(incoming.id || ""));
+                messageModel.setProperty(i, "msgRole", String(incoming.role || ""));
+                messageModel.setProperty(i, "msgText", String(incoming.text || ""));
+                messageModel.setProperty(i, "msgRich", incoming.rich === true);
+                messageModel.setProperty(i, "msgStreaming", incoming.streaming === true);
+            }
         }
     }
 
@@ -271,19 +287,17 @@ Item {
         delegate: Item {
             id: row
 
-            required property var payload
+            required property string msgId
+            required property string msgRole
+            required property string msgText
+            required property bool msgRich
+            required property bool msgStreaming
 
-            readonly property bool fromUser: payload.role === "user"
-            readonly property bool rich: {
-                Assistant.messageRevision;
-                return !fromUser && payload.rich === true;
-            }
-            readonly property string bodyText: {
-                Assistant.messageRevision;
-                return String(payload.text || "");
-            }
+            readonly property bool fromUser: msgRole === "user"
+            readonly property bool rich: !fromUser && msgRich
+            readonly property string bodyText: msgText
             readonly property bool canExpand: !fromUser && !rich && bodyText.indexOf("```") >= 0
-            readonly property bool highlighted: payload.id !== undefined && String(payload.id) === root.highlightId
+            readonly property bool highlighted: msgId !== "" && msgId === root.highlightId
 
             width: list.width
             height: bodyText.trim().length === 0 ? 0 : bubble.height
@@ -338,7 +352,7 @@ Item {
                             text: row.bodyText
                             streaming: {
                                 Assistant.messageRevision;
-                                return row.payload.streaming === true;
+                                return row.msgStreaming === true;
                             }
                             fontScale: root.fontScale
                             allowPrivileged: !row.fromUser
@@ -356,7 +370,7 @@ Item {
                     visible: row.canExpand
                     icon: "code"
                     accessibleName: Tr.tr("Abrir código executável")
-                    onClicked: root.expandRequested(row.payload.id)
+                    onClicked: root.expandRequested(row.msgId)
                 }
 
                 Item {
