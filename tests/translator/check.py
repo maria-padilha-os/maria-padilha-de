@@ -97,6 +97,22 @@ def main() -> int:
         ),
     )
 
+    # Shortcut-to-clipboard integration: the dashboard asks the extension
+    # service for a one-shot translation, and only an active, idle widget may
+    # consume it.
+    for relative, marker in (
+        ("shell/modules/Shortcuts.qml", "requestClipboardTranslation"),
+        ("shell/services/Extensions.qml", "pendingClipboardTranslation"),
+        ("shell/services/Extensions.qml", "takeClipboardTranslation"),
+        ("extensions/translator/Widget.qml", "consumeClipboardTranslation"),
+        ("extensions/translator/Widget.qml", "onBusyChanged"),
+    ):
+        source = (ROOT / relative).read_text(encoding="utf-8")
+        if marker in source:
+            ok(f"{relative} keeps {marker!r}")
+        else:
+            bad(f"{relative} keeps {marker!r}")
+
     # The result and source are real scroll views, and the footer is a separate
     # row from the language controls.
     for marker in ("ScrollView", "clip: true", "ScrollBar.vertical"):
@@ -122,6 +138,10 @@ def main() -> int:
         "Keys.onSpacePressed",
         "focusEditor",
         "forceActiveFocus",
+        "takeClipboardTranslation",
+        "consumeClipboardTranslation",
+        "onBusyChanged",
+        "forcePaste = false",
     ):
         if marker in widget:
             ok(f"Widget.qml keeps {marker!r}")

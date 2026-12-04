@@ -89,25 +89,60 @@ Item {
     property string status: ""
     property string pendingFromName: ""
     property string pendingToName: ""
+    property bool forcePaste: false
 
     // Exposed for tests and for the compact tab to prefill text.
     property alias sourceText: sourcePanel.text
     property alias resultText: resultPanel.text
 
+    function consumeClipboardTranslation(): bool {
+        if (!root.active || root.busy || !root.api || !root.api.extensions)
+            return false;
+        if (!root.api.extensions.takeClipboardTranslation("translator"))
+            return false;
+        root.pasteFromClipboard(true);
+        return true;
+    }
+
     Component.onCompleted: {
         sourcePanel.focusEditor();
-        if (root.active)
+        if (!root.consumeClipboardTranslation() && root.active)
             root.pasteFromClipboard();
     }
 
     onActiveChanged: {
-        if (root.active)
+        if (!root.active)
+            return;
+        if (!root.consumeClipboardTranslation())
             root.pasteFromClipboard();
     }
 
-    function pasteFromClipboard(): void {
-        if (root.busy || root.sourceText.trim().length > 0)
+    onBusyChanged: {
+        if (!root.busy && root.active)
+            root.consumeClipboardTranslation();
+    }
+
+    onApiChanged: {
+        if (root.active)
+            root.consumeClipboardTranslation();
+    }
+
+    Connections {
+        target: root.api?.extensions ?? null
+
+        function onClipboardTranslationRequested(id: string): void {
+            if (id !== "translator")
+                return;
+            root.consumeClipboardTranslation();
+        }
+    }
+
+    function pasteFromClipboard(force): void {
+        if (root.busy)
             return;
+        if (!force && root.sourceText.trim().length > 0)
+            return;
+        root.forcePaste = force === true;
         pasteProc.running = true;
     }
 
@@ -492,12 +527,18 @@ Item {
         }
 
         onExited: (exitCode) => {
-            if (exitCode !== 0 || root.sourceText.trim().length > 0)
+            if (exitCode !== 0) {
+                root.forcePaste = false;
+                return;
+            }
+            if (!root.forcePaste && root.sourceText.trim().length > 0)
                 return;
 
             let text = pasteOut.text.replace(/\r?\n$/, "");
-            if (text.trim().length === 0)
+            if (text.trim().length === 0) {
+                root.forcePaste = false;
                 return;
+            }
 
             if (text.length > 500) {
                 text = text.slice(0, 500);
@@ -506,7 +547,9 @@ Item {
                 root.setStatus(Tr.tr("Pasted from the clipboard."), false);
             }
             root.sourceText = text;
+            root.forcePaste = false;
             sourcePanel.focusEditor();
+            Qt.callLater(() => root.translate());
         }
     }
 

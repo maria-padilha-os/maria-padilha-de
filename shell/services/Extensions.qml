@@ -13,6 +13,21 @@ Singleton {
 
     property var list: []
     property bool loading: false
+    property string pendingClipboardTranslation: ""
+
+    signal clipboardTranslationRequested(string id)
+
+    function requestClipboardTranslation(id: string): void {
+        root.pendingClipboardTranslation = id;
+        root.clipboardTranslationRequested(id);
+    }
+
+    function takeClipboardTranslation(id: string): bool {
+        if (root.pendingClipboardTranslation !== id)
+            return false;
+        root.pendingClipboardTranslation = "";
+        return true;
+    }
 
     // Handles passed to an extension's root item (it must declare `property var api`).
     readonly property var api: ({
@@ -20,7 +35,8 @@ Singleton {
             colours: Colours,
             brightness: Brightness,
             hypr: Hypr,
-            paths: Paths
+            paths: Paths,
+            extensions: root
         })
 
     // Extensions that declare a usable dashboard tab and are enabled for it.

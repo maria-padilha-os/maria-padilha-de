@@ -64,6 +64,8 @@ Scope {
         }
         screenState.dashboardTab = index;
         screenState.dashboard = true;
+        if (extensionId === "translator")
+            Extensions.requestClipboardTranslation(extensionId);
     }
 
     function openDashboard(tab: string): void {
