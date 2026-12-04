@@ -23,6 +23,7 @@ suites=(
     "$root/tests/localization/run.sh"
     "$root/tests/ai/run.sh"
     "$root/tests/chat/run.sh"
+    "$root/tests/chat/ui.sh"
     "$root/tests/greeter/run.sh"
     "$root/tests/voice/run.sh"
     "$root/tests/performance/run.sh"

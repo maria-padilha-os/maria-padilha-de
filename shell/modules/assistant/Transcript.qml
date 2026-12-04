@@ -117,6 +117,7 @@ Item {
 
     signal copyRequested(string text)
     signal expandRequested(string id)
+    signal actionsRequested(string id, string role, string text)
 
     // The message TextEdits consume wheel events, so route the gesture to the
     // ListView through its native flick physics instead of assigning contentY
@@ -332,6 +333,8 @@ Item {
         activeFocusOnTab: true
         model: messageModel
         cacheBuffer: 600
+        Accessible.role: Accessible.List
+        Accessible.name: Tr.tr("Conversation")
         reuseItems: true
 
         Keys.onPressed: event => {
@@ -371,6 +374,9 @@ Item {
             readonly property string bodyText: msgText
             readonly property bool canExpand: !fromUser && !rich && !msgStreaming && bodyText.indexOf("```") >= 0
             readonly property bool highlighted: msgId !== "" && msgId === root.highlightId
+
+            Accessible.role: Accessible.ListItem
+            Accessible.name: (fromUser ? Tr.tr("You") : Tr.tr("Assistant")) + ": " + bodyText
 
             width: list.width
             height: bodyText.trim().length === 0 ? 0 : bubble.height
@@ -445,6 +451,43 @@ Item {
                 }
 
                 Item {
+                    anchors.bottom: parent.bottom
+                    anchors.right: copyAction.left
+                    anchors.bottomMargin: 4
+                    implicitWidth: 22
+                    implicitHeight: 22
+                    z: 2
+                    visible: bubbleHover.hovered && row.bodyText.length > 0
+
+                    Accessible.role: Accessible.Button
+                    Accessible.name: Tr.tr("Message actions")
+                    Accessible.onPressAction: root.actionsRequested(row.msgId, row.msgRole, row.bodyText)
+
+                    StyledRect {
+                        anchors.fill: parent
+                        radius: Tokens.rounding.full
+                        color: actionsMouse.containsMouse ? Qt.alpha(Colours.palette.m3onSurface, actionsMouse.pressed ? 0.2 : 0.12) : "transparent"
+                    }
+
+                    MaterialIcon {
+                        anchors.centerIn: parent
+                        text: "more_vert"
+                        color: Colours.palette.m3onSurface
+                        fontStyle: Tokens.font.icon.small
+                    }
+
+                    MouseArea {
+                        id: actionsMouse
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: root.actionsRequested(row.msgId, row.msgRole, row.bodyText)
+                    }
+                }
+
+                Item {
+                    id: copyAction
+
                     anchors.bottom: parent.bottom
                     anchors.right: parent.right
                     anchors.margins: 4

@@ -24,6 +24,10 @@ Item {
     property int historyIndex: -1
     property string historyDraft: ""
     property var queuedMessages: []
+    property bool queuePaused: false
+    property string actionMessageId: ""
+    property string actionMessageRole: ""
+    property string actionMessageText: ""
     property int queueEditIndex: -1
     property var attachmentPaths: []
     readonly property bool working: Assistant.streaming
@@ -46,8 +50,27 @@ Item {
                 sessionId: Assistant.sessionId,
                 configured: Assistant.configured,
                 messages: Assistant.messages.length,
-                activity: Assistant.activity
+                activity: Assistant.activity,
+                phase: Assistant.phase,
+                ready: Assistant.ready,
+                queue: root.queuedMessages.length,
+                error: Assistant.error
             });
+        }
+
+        function send(text: string): void {
+            root.queuePaused = false;
+            Assistant.send(text);
+        }
+
+        function queue(text: string): void {
+            const next = root.queuedMessages.slice();
+            next.push({ text: text, attachments: [] });
+            root.queuedMessages = next;
+        }
+
+        function phase(): string {
+            return Assistant.phase;
         }
     }
 
@@ -135,7 +158,12 @@ Item {
         parts.push(Tr.tr("ctx %1%").arg(Math.round(Assistant.contextRatio * 100)));
         if (Assistant.cachePercent >= 0)
             parts.push(Assistant.cacheLabel);
-        parts.push(root.working ? Tr.tr("working") : Tr.tr("idle"));
+        if (Assistant.phase === "reconnecting")
+            parts.push(Tr.tr("Reconnecting…"));
+        else if (Assistant.phase === "error")
+            parts.push(Tr.tr("error"));
+        else
+            parts.push(root.working ? Tr.tr("working") : Tr.tr("idle"));
         if (root.viewingAgent)
             parts.push(Tr.tr("read-only"));
         else if (Assistant.sessionOwned)
@@ -356,6 +384,7 @@ Item {
         }
         if (!Assistant.ready || Assistant.sessionOwned || root.viewingAgent)
             return;
+        root.queuePaused = false;
         Assistant.send(text, root.attachmentPaths.slice());
         composer.text = "";
         root.attachmentPaths = [];
@@ -433,6 +462,34 @@ Item {
         queueEditPopup.close();
     }
 
+    function moveQueued(index: int, delta: int): void {
+        const target = index + delta;
+        if (index < 0 || index >= root.queuedMessages.length || target < 0 || target >= root.queuedMessages.length)
+            return;
+        const next = root.queuedMessages.slice();
+        const item = next.splice(index, 1)[0];
+        next.splice(target, 0, item);
+        root.queuedMessages = next;
+    }
+
+    function sendQueuedAt(index: int): void {
+        if (index < 0 || index >= root.queuedMessages.length || Assistant.streaming || !Assistant.ready || Assistant.sessionOwned || root.viewingAgent)
+            return;
+        const next = root.queuedMessages.slice();
+        const item = next.splice(index, 1)[0];
+        root.queuedMessages = next;
+        Assistant.send(item.text || "", item.attachments || []);
+    }
+
+    function sendAllQueued(): void {
+        root.queuePaused = false;
+        root.sendQueued();
+    }
+
+    function openQueue(): void {
+        queuePopup.open();
+    }
+
     function canRetry(): bool {
         if (Assistant.streaming || Assistant.sessionOwned || root.viewingAgent || !Assistant.ready)
             return false;
@@ -466,19 +523,42 @@ Item {
         root.attachmentPaths = next;
     }
 
-    function recoverStuckTurn(): void {
-        if (!Assistant.streaming)
-            return;
-        Assistant.error = Tr.tr("DSH stopped responding; the turn was cancelled.");
-        Assistant.cancel();
-        root.focusComposer();
-    }
-
     function loadOlderMessages(): void {
         if (Assistant.historyBefore <= 0 || Assistant.loadingOlder || !transcript)
             return;
         transcript.beginPrepend();
         Assistant.loadOlder();
+    }
+
+    function openMessageActions(id: string, role: string, text: string): void {
+        root.actionMessageId = id;
+        root.actionMessageRole = role;
+        root.actionMessageText = text;
+        messageActionsPopup.open();
+    }
+
+    function actionCopy(): void {
+        root.copyMessage(root.actionMessageText);
+        messageActionsPopup.close();
+    }
+
+    function actionRetry(): void {
+        if (Assistant.streaming || Assistant.sessionOwned || root.viewingAgent || !Assistant.ready)
+            return;
+        Assistant.send(root.actionMessageText);
+        messageActionsPopup.close();
+    }
+
+    function actionEdit(): void {
+        composer.text = root.actionMessageText;
+        composer.cursorPosition = composer.text.length;
+        composer.forceActiveFocus();
+        messageActionsPopup.close();
+    }
+
+    function actionDelete(): void {
+        Assistant.deleteMessage(root.actionMessageId);
+        messageActionsPopup.close();
     }
 
     function copyMessage(text: string): void {
@@ -555,25 +635,21 @@ Item {
 
         function onStreamingChanged(): void {
             if (Assistant.streaming)
-                streamWatchdog.restart();
-            else
-                streamWatchdog.stop();
-            if (Assistant.streaming)
                 return;
             root.focusComposer();
             if (transcript && transcript.follow) {
                 transcript.scheduleFollow();
                 transcript.startPinRetry();
             }
-            if (Assistant.lastStop === "complete" && root.queuedMessages.length > 0)
+            if (Assistant.lastStop === "error" && root.queuedMessages.length > 0)
+                root.queuePaused = true;
+            if (Assistant.lastStop === "complete" && Assistant.phase !== "awaiting" && !root.queuePaused && root.queuedMessages.length > 0)
                 Qt.callLater(() => root.sendQueued());
         }
 
         // Follow the conversation only while the user is at the bottom. Once
         // they scroll up to read history, new turns must not yank them down.
         function onMessagesChanged(): void {
-            if (Assistant.streaming)
-                streamWatchdog.restart();
         }
 
         function onHistoryOlderLoaded(): void {
@@ -581,12 +657,15 @@ Item {
         }
 
         function onActivityChanged(): void {
-            if (Assistant.streaming)
-                streamWatchdog.restart();
         }
 
         function onPendingQuestionChanged(): void {
             if (Assistant.pendingQuestion.length > 0 && root.screenState.assistant)
+                Qt.callLater(() => composer.forceActiveFocus());
+        }
+
+        function onPhaseChanged(): void {
+            if (Assistant.phase === "error" || Assistant.phase === "reconnecting")
                 Qt.callLater(() => composer.forceActiveFocus());
         }
 
@@ -643,15 +722,6 @@ Item {
         id: exportProc
 
         command: ["true"]
-    }
-
-    Timer {
-        id: streamWatchdog
-
-        interval: 180000
-        repeat: false
-        running: Assistant.streaming
-        onTriggered: root.recoverStuckTurn()
     }
 
     DropArea {
@@ -744,6 +814,227 @@ Item {
         filterLabel: Tr.tr("Files")
         filters: ["*"]
         onAccepted: path => root.addAttachment(path)
+    }
+
+    Popup {
+        id: messageActionsPopup
+
+        parent: root
+        x: Math.max(8, (root.width - width) / 2)
+        y: Math.max(8, (root.height - height) / 2)
+        width: Math.min(340, root.width - 16)
+        padding: 12
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: StyledRect {
+            radius: Tokens.rounding.medium
+            color: Colours.tPalette.m3surfaceContainerHigh
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Tokens.spacing.extraSmall
+
+            StyledText {
+                Layout.fillWidth: true
+                text: Tr.tr("Message actions")
+                color: Colours.palette.m3onSurface
+                font: Tokens.font.title.builders.small.scale(root.fontScale).build()
+            }
+
+            IconTextButton {
+                scale: root.uiScale
+                Layout.fillWidth: true
+                icon: "content_copy"
+                text: Tr.tr("Copy message")
+                onClicked: root.actionCopy()
+            }
+
+            IconTextButton {
+                scale: root.uiScale
+                Layout.fillWidth: true
+                visible: root.actionMessageRole === "user"
+                icon: "replay"
+                text: Tr.tr("Retry message")
+                enabled: !Assistant.streaming && !Assistant.sessionOwned && !root.viewingAgent && Assistant.ready
+                onClicked: root.actionRetry()
+            }
+
+            IconTextButton {
+                scale: root.uiScale
+                Layout.fillWidth: true
+                visible: root.actionMessageRole === "user"
+                icon: "edit"
+                text: Tr.tr("Edit message")
+                enabled: !Assistant.streaming && !Assistant.sessionOwned && !root.viewingAgent
+                onClicked: root.actionEdit()
+            }
+
+            IconTextButton {
+                scale: root.uiScale
+                Layout.fillWidth: true
+                icon: "delete"
+                text: Tr.tr("Delete message")
+                enabled: !Assistant.streaming
+                onClicked: root.actionDelete()
+            }
+        }
+    }
+
+    Popup {
+        id: queuePopup
+
+        parent: root
+        x: Math.max(8, (root.width - width) / 2)
+        y: Math.max(8, (root.height - height) / 2)
+        width: Math.min(520, root.width - 16)
+        height: Math.min(560, 160 + root.queuedMessages.length * 64)
+        padding: 12
+        modal: true
+        focus: true
+        closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+
+        background: StyledRect {
+            radius: Tokens.rounding.medium
+            color: Colours.tPalette.m3surfaceContainerHigh
+        }
+
+        contentItem: ColumnLayout {
+            spacing: Tokens.spacing.small
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                StyledText {
+                    Layout.fillWidth: true
+                    text: Tr.tr("Message queue (%1)").arg(root.queuedMessages.length)
+                    color: Colours.palette.m3onSurface
+                    font: Tokens.font.title.builders.small.scale(root.fontScale).build()
+                }
+
+                IconButton {
+                    scale: root.uiScale
+                    icon: root.queuePaused ? "play_arrow" : "pause"
+                    accessibleName: root.queuePaused ? Tr.tr("Resume queue") : Tr.tr("Pause queue")
+                    onClicked: root.queuePaused = !root.queuePaused
+                }
+            }
+
+            StyledText {
+                Layout.fillWidth: true
+                visible: root.queuedMessages.length === 0
+                text: Tr.tr("The queue is empty.")
+                color: Colours.palette.m3onSurfaceVariant
+                font: Tokens.font.body.small
+            }
+
+            Flickable {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                contentHeight: queueColumn.implicitHeight
+                clip: true
+
+                ColumnLayout {
+                    id: queueColumn
+
+                    width: parent.width
+                    spacing: Tokens.spacing.extraSmall
+
+                    Repeater {
+                        model: root.queuedMessages
+
+                        delegate: RowLayout {
+                            id: queueItem
+
+                            required property var modelData
+                            required property int index
+
+                            Layout.fillWidth: true
+                            spacing: Tokens.spacing.extraSmall
+
+                            StyledRect {
+                                Layout.fillWidth: true
+                                implicitHeight: 56
+                                radius: Tokens.rounding.small
+                                color: Colours.tPalette.m3surfaceContainerHighest
+
+                                StyledText {
+                                    id: queueText
+
+                                    anchors.fill: parent
+                                    anchors.margins: Tokens.padding.small
+                                    text: String(modelData.text || Tr.tr("attachment"))
+                                    color: Colours.palette.m3onSurface
+                                    font: Tokens.font.body.builders.small.scale(root.fontScale).build()
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 2
+                                }
+                            }
+
+                            IconButton {
+                                scale: root.uiScale
+                                icon: "arrow_upward"
+                                enabled: index > 0
+                                accessibleName: Tr.tr("Move queued message up")
+                                onClicked: root.moveQueued(index, -1)
+                            }
+
+                            IconButton {
+                                scale: root.uiScale
+                                icon: "arrow_downward"
+                                enabled: index < root.queuedMessages.length - 1
+                                accessibleName: Tr.tr("Move queued message down")
+                                onClicked: root.moveQueued(index, 1)
+                            }
+
+                            IconButton {
+                                scale: root.uiScale
+                                icon: "edit"
+                                accessibleName: Tr.tr("Edit queued message")
+                                onClicked: root.editQueued(index)
+                            }
+
+                            IconButton {
+                                scale: root.uiScale
+                                icon: "close"
+                                accessibleName: Tr.tr("Discard queued message")
+                                onClicked: root.removeQueued(index)
+                            }
+
+                            IconButton {
+                                scale: root.uiScale
+                                icon: "send"
+                                enabled: !Assistant.streaming && !root.queuePaused
+                                accessibleName: Tr.tr("Send queued message now")
+                                onClicked: root.sendQueuedAt(index)
+                            }
+                        }
+                    }
+                }
+            }
+
+            RowLayout {
+                Layout.fillWidth: true
+
+                IconTextButton {
+                    scale: root.uiScale
+                    Layout.fillWidth: true
+                    icon: "send"
+                    text: Tr.tr("Send all")
+                    enabled: !Assistant.streaming && !root.queuePaused && root.queuedMessages.length > 0
+                    onClicked: root.sendAllQueued()
+                }
+
+                IconTextButton {
+                    scale: root.uiScale
+                    icon: "delete_sweep"
+                    text: Tr.tr("Clear queue")
+                    enabled: root.queuedMessages.length > 0
+                    onClicked: root.queuedMessages = []
+                }
+            }
+        }
     }
 
     Popup {
@@ -1234,6 +1525,16 @@ Item {
                 wrapMode: Text.Wrap
                 font: Tokens.font.label.builders.small.scale(root.fontScale).build()
                 color: Colours.palette.m3error
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
+            }
+
+            IconTextButton {
+                Layout.fillWidth: true
+                visible: Assistant.phase === "reconnecting" || (Assistant.phase === "error" && !Assistant.ready)
+                icon: "refresh"
+                text: Tr.tr("Reconnect to DSH")
+                onClicked: Assistant.restartBackend()
             }
 
             Connections {
@@ -1270,6 +1571,7 @@ Item {
 
                 onCopyRequested: text => root.copyMessage(text)
                 onExpandRequested: id => Assistant.expandMessage(id)
+                onActionsRequested: (id, role, text) => root.openMessageActions(id, role, text)
             }
 
             RowLayout {
@@ -1311,6 +1613,8 @@ Item {
                     // label to it made the text visibly reflow and flicker.
                     // The full history stays available in the expandable log.
                     text: Tr.tr("Thinking…")
+                    Accessible.role: Accessible.StaticText
+                    Accessible.name: text
                     color: Colours.palette.m3onSurfaceVariant
                     font: Tokens.font.label.builders.small.scale(root.fontScale).build()
                     elide: Text.ElideRight
@@ -1426,14 +1730,22 @@ Item {
                     elide: Text.ElideRight
 
                     TapHandler {
-                        onTapped: root.editQueued(root.queuedMessages.length - 1)
+                        onTapped: root.openQueue()
                     }
                 }
 
                 IconButton {
 
                     scale: root.uiScale
-                    visible: !Assistant.streaming
+                    icon: "list"
+                    accessibleName: Tr.tr("Open message queue")
+                    onClicked: root.openQueue()
+                }
+
+                IconButton {
+
+                    scale: root.uiScale
+                    visible: !Assistant.streaming && !root.queuePaused
                     icon: "send"
                     accessibleName: Tr.tr("Send queued message")
                     onClicked: root.sendQueued()
@@ -1645,6 +1957,8 @@ Item {
             StyledText {
                 Layout.fillWidth: true
                 text: root.statusText()
+                Accessible.role: Accessible.StaticText
+                Accessible.name: text
                 font: Tokens.font.label.builders.small.scale(root.fontScale).build()
                 color: Colours.palette.m3onSurfaceVariant
                 elide: Text.ElideRight

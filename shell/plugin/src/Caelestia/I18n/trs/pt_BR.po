@@ -258,10 +258,6 @@ msgid "Padilha"
 msgstr "Padilha"
 
 #: modules/assistant/Content.qml
-msgid "DSH stopped responding; the turn was cancelled."
-msgstr "O DSH parou de responder; o turno foi cancelado."
-
-#: modules/assistant/Content.qml
 msgid "Rename session"
 msgstr "Renomear sessão"
 
@@ -6621,10 +6617,6 @@ msgstr "DSH is not ready"
 msgid "Attached: %1"
 msgstr "Anexado: %1"
 
-#: services/Assistant.qml
-msgid "DSH backend exited."
-msgstr "DSH backend exited."
-
 #: services/Audio.qml
 msgctxt "unknown audio stream"
 msgid "Unknown"
@@ -9047,3 +9039,135 @@ msgstr "Reativar áudio"
 #: modules/bar/popouts/Media.qml
 msgid "Quit YouTube Music"
 msgstr "Encerrar YouTube Music"
+
+#: modules/assistant/Content.qml
+msgid "Message queue (%1)"
+msgstr "Fila de mensagens (%1)"
+
+#: modules/assistant/Content.qml
+msgid "Resume queue"
+msgstr "Retomar fila"
+
+#: modules/assistant/Content.qml
+msgid "Pause queue"
+msgstr "Pausar fila"
+
+#: modules/assistant/Content.qml
+msgid "The queue is empty."
+msgstr "A fila está vazia."
+
+#: modules/assistant/Content.qml
+msgid "Move queued message up"
+msgstr "Mover mensagem para cima"
+
+#: modules/assistant/Content.qml
+msgid "Move queued message down"
+msgstr "Mover mensagem para baixo"
+
+#: modules/assistant/Content.qml
+msgid "Send queued message now"
+msgstr "Enviar mensagem agora"
+
+#: modules/assistant/Content.qml
+msgid "Send all"
+msgstr "Enviar todas"
+
+#: modules/assistant/Content.qml
+msgid "Clear queue"
+msgstr "Limpar fila"
+
+#: modules/assistant/Content.qml
+msgid "Open message queue"
+msgstr "Abrir fila de mensagens"
+
+#: modules/assistant/Content.qml
+msgid "attachment"
+msgstr "anexo"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+msgid "DSH backend disconnected. Reconnecting…"
+msgstr "Backend DSH desconectado. Reconectando…"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+msgid "DSH backend unavailable. Try again later."
+msgstr "Backend DSH indisponível. Tente novamente mais tarde."
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+msgid "Reconnecting…"
+msgstr "Reconectando…"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+msgid "The agent did not start answering in time."
+msgstr "O agente não começou a responder a tempo."
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+msgid "The agent took too long to answer. The turn was cancelled."
+msgstr "O agente demorou demais para responder. O turno foi cancelado."
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+msgid "error"
+msgstr "erro"
+
+#: modules/assistant/Content.qml
+msgid "Message actions"
+msgstr "Ações da mensagem"
+
+#: modules/assistant/Content.qml
+msgid "Retry message"
+msgstr "Repetir mensagem"
+
+#: modules/assistant/Content.qml
+msgid "Edit message"
+msgstr "Editar mensagem"
+
+#: modules/assistant/Content.qml
+msgid "Delete message"
+msgstr "Excluir mensagem"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+#: modules/assistant/Transcript.qml
+msgid "Error"
+msgstr "Erro"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+#: modules/assistant/Transcript.qml
+msgid "Receiving the answer…"
+msgstr "Recebendo a resposta…"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+#: modules/assistant/Transcript.qml
+msgid "Sending…"
+msgstr "Enviando…"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+#: modules/assistant/Transcript.qml
+msgid "Waiting for your answer"
+msgstr "Aguardando sua resposta"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+#: modules/assistant/Transcript.qml
+msgid "Reconnect to DSH"
+msgstr "Reconectar ao DSH"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+#: modules/assistant/Transcript.qml
+msgid "Conversation"
+msgstr "Conversa"
+
+#: services/Assistant.qml
+#: modules/assistant/Content.qml
+#: modules/assistant/Transcript.qml
+msgid "You"
+msgstr "Você"

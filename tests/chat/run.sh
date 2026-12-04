@@ -53,6 +53,13 @@ contains "$content" 'transcript.atTop' && ok 'older-history button only appears 
 contains "$transcript" 'function syncMessageModel' && ok 'transcript keeps an incremental model' || bad 'transcript keeps an incremental model'
 contains "$content" 'session.owned' && ok 'owned dsh-tui sessions remain reachable' || bad 'owned dsh-tui sessions remain reachable'
 contains "$content" 'Tr.tr("Thinking…")' && ok 'the thinking indicator is explicit' || bad 'the thinking indicator is explicit'
+contains "$assistant" 'property string phase' && ok 'the assistant exposes explicit phases' || bad 'the assistant exposes explicit phases'
+contains "$assistant" 'function startTurnTimers' && ok 'turn timeouts are explicit' || bad 'turn timeouts are explicit'
+contains "$assistant" 'reconnectTimer' && ok 'backend reconnection is scheduled' || bad 'backend reconnection is scheduled'
+contains "$content" 'id: queuePopup' && ok 'the full message queue is reachable' || bad 'the full message queue is reachable'
+contains "$content" 'function moveQueued' && ok 'queued messages can be reordered' || bad 'queued messages can be reordered'
+contains "$content" 'id: messageActionsPopup' && ok 'each message has an action menu' || bad 'each message has an action menu'
+contains "$content" 'Accessible.name' && ok 'chat controls expose accessible names' || bad 'chat controls expose accessible names'
 contains "$content" 'onHistoryOlderLoaded' && ok 'Content restores position after prepending' || bad 'Content restores position after prepending'
 contains "$content" 'onExpandRequested' && ok 'Content wires historical code expansion' || bad 'Content wires historical code expansion'
 

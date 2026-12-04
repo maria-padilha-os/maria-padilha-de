@@ -13,6 +13,9 @@ Singleton {
 
     property bool ready: false
     property bool streaming: false
+    property string phase: "idle"
+    property string phaseDetail: ""
+    property int reconnectAttempt: 0
     property string error: ""
     property string activity: ""
     property string pendingQuestion: ""
@@ -45,6 +48,7 @@ Singleton {
     property int activeId: -1
     property bool started: false
     property bool stopping: false
+    readonly property string backendBinary: Quickshell.env("PADILHA_DSH_BIN") || "padilha-dsh"
     readonly property string configDir: (Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")) + "/padilha"
     readonly property string pinsPath: configDir + "/dsh-pinned.json"
     readonly property string aliasesPath: configDir + "/dsh-session-aliases.json"
@@ -57,6 +61,27 @@ Singleton {
     signal closeRequested()
     signal historyOlderLoaded()
 
+    readonly property bool reconnecting: phase === "reconnecting"
+    readonly property string phaseLabel: {
+        switch (root.phase) {
+        case "sending": return Tr.tr("Sending…");
+        case "thinking": return Tr.tr("Thinking…");
+        case "streaming": return Tr.tr("Receiving the answer…");
+        case "awaiting": return Tr.tr("Waiting for your answer");
+        case "reconnecting": return Tr.tr("Reconnecting…");
+        case "error": return Tr.tr("Error");
+        default: return Tr.tr("Ready");
+        }
+    }
+    readonly property bool awaitingAnswer: phase === "awaiting"
+    readonly property int firstReplyTimeout: {
+        const value = Number(Quickshell.env("PADILHA_DSH_FIRST_REPLY_MS") || 30000);
+        return Number.isFinite(value) && value > 0 ? value : 30000;
+    }
+    readonly property int turnTimeout: {
+        const value = Number(Quickshell.env("PADILHA_DSH_TURN_TIMEOUT_MS") || 180000);
+        return Number.isFinite(value) && value > 0 ? value : 180000;
+    }
     readonly property bool configured: models.length > 0
     readonly property string rootsLabel: roots.length === 0 ? Tr.tr("No folders granted") : Tr.trN("%n folder granted", "%n folders granted", roots.length)
     readonly property string sessionLabel: {
@@ -98,6 +123,83 @@ Singleton {
     }
     readonly property string cacheLabel: root.cachePercent >= 0 ? Tr.tr("cache %1%").arg(root.cachePercent) : ""
 
+    function setPhase(next: string, detail): void {
+        root.phase = next;
+        if (detail !== undefined)
+            root.phaseDetail = String(detail || "");
+    }
+
+    function startTurnTimers(): void {
+        firstReplyTimer.restart();
+        turnTimer.restart();
+    }
+
+    function stopTurnTimers(): void {
+        firstReplyTimer.stop();
+        turnTimer.stop();
+    }
+
+    function finishTurn(stop): void {
+        root.stopTurnTimers();
+        root.activeId = -1;
+        root.activity = "";
+        root.lastStop = stop;
+        root.phase = root.pendingQuestion.length > 0 ? "awaiting" : "idle";
+        // Publish the stop reason before the streaming property changes: UI
+        // handlers react to that signal and need the final phase/stop pair.
+        root.streaming = false;
+        root.snapshotSession();
+        root.refreshSessions();
+        root.refreshAgents();
+    }
+
+    function failSlowTurn(message: string): void {
+        if (!root.streaming)
+            return;
+        root.error = message;
+        root.lastStop = "timeout";
+        if (root.started) {
+            try {
+                process.write(JSON.stringify({ cmd: "cancel", id: root.activeId }) + "\n");
+            } catch (e) {
+            }
+        }
+        root.updateMessage(root.activeId, {
+            text: message,
+            streaming: false,
+            error: true,
+        });
+        root.finishTurn("timeout");
+        root.phase = "error";
+    }
+
+    function scheduleReconnect(): void {
+        if (root.stopping)
+            return;
+        root.reconnectAttempt++;
+        root.ready = false;
+        root.phase = "reconnecting";
+        root.error = Tr.tr("DSH backend disconnected. Reconnecting…");
+        if (root.reconnectAttempt > 5) {
+            root.phase = "error";
+            root.error = Tr.tr("DSH backend unavailable. Try again later.");
+            return;
+        }
+        reconnectTimer.interval = Math.min(30000, 1000 * Math.pow(2, root.reconnectAttempt - 1));
+        reconnectTimer.restart();
+    }
+
+    function restartBackend(): void {
+        root.stopping = false;
+        root.reconnectAttempt = 0;
+        root.error = "";
+        root.ready = false;
+        root.phase = "reconnecting";
+        root.started = true;
+        reconnectTimer.interval = 250;
+        reconnectTimer.restart();
+    }
+
     function notifyReply(title: string, body: string, urgent: bool): void {
         const screen = ShellState.forActive();
         if (!screen || screen.assistant)
@@ -133,6 +235,9 @@ Singleton {
         switch (event.type) {
         case "ready":
             root.ready = true;
+            root.phase = "idle";
+            root.reconnectAttempt = 0;
+            root.error = "";
             // A backend can finish starting while the user has already sent
             // into the restored session. Never replace that in-flight message
             // list with a late default history snapshot.
@@ -271,6 +376,10 @@ Singleton {
         case "activity":
             if (event.id === root.activeId) {
                 const text = event.text || "";
+                if (root.streaming) {
+                    root.phase = "thinking";
+                    firstReplyTimer.stop();
+                }
                 root.activity = text;
                 if (text.length > 0 && root.activityLog[root.activityLog.length - 1] !== text) {
                     const log = root.activityLog.slice();
@@ -294,6 +403,8 @@ Singleton {
                 text: event.text || "",
                 streaming: true,
             });
+            root.phase = "streaming";
+            firstReplyTimer.stop();
             root.activity = Tr.tr("Writing the answer…");
             break;
         }
@@ -306,13 +417,7 @@ Singleton {
                 streaming: false,
                 cancelled: event.stop === "cancelled",
             });
-            root.lastStop = event.stop || "complete";
-            root.streaming = false;
-            root.activeId = -1;
-            root.activity = "";
-            root.snapshotSession();
-            root.refreshSessions();
-            root.refreshAgents();
+            root.finishTurn(event.stop || "complete");
             if (event.stop !== "cancelled" && (event.text || "").trim().length > 0)
                 root.notifyReply(Tr.tr("Resposta pronta"), event.text, false);
             if (root.speakReplies && (event.text || "").trim().length > 0)
@@ -328,9 +433,11 @@ Singleton {
                 streaming: false,
                 error: true,
             });
+            root.stopTurnTimers();
             root.lastStop = "error";
             root.streaming = false;
             root.activeId = -1;
+            root.phase = "error";
             root.activity = "";
             root.notifyReply(Tr.tr("Padilha precisa de atenção"), root.error, true);
             break;
@@ -473,6 +580,15 @@ Singleton {
         root.allMessages = all;
         root.messages = all.slice(-root.visibleHistory);
         root.messageRevision += 1;
+    }
+
+    function deleteMessage(id): void {
+        if (!id || root.streaming)
+            return;
+        root.allMessages = root.allMessages.filter(message => message.id !== id);
+        root.visibleHistory = root.allMessages.length;
+        root.messages = root.allMessages;
+        root.snapshotSession();
     }
 
     function expandMessage(id): void {
@@ -633,6 +749,9 @@ Singleton {
         root.syncVisibleMessages();
         root.activeId = id;
         root.streaming = true;
+        root.phase = "sending";
+        root.phaseDetail = "";
+        root.startTurnTimers();
         if (root.sessionId.length > 0)
             AssistantSettings.lastSessionId = root.sessionId;
         root.activity = Tr.tr("Thinking…");
@@ -656,8 +775,10 @@ Singleton {
         process.write(JSON.stringify({ cmd: "cancel", id: root.activeId }) + "\n");
         root.updateMessage(root.activeId, { streaming: false, cancelled: true });
         root.lastStop = "cancelled";
+        root.stopTurnTimers();
         root.streaming = false;
         root.activeId = -1;
+        root.phase = "idle";
         root.activity = "";
     }
 
@@ -690,6 +811,8 @@ Singleton {
         root.activityLog = [];
         root.activity = "";
         root.lastStop = "";
+        root.phase = "idle";
+        root.stopTurnTimers();
         root.viewingAgent = false;
     }
 
@@ -717,6 +840,8 @@ Singleton {
         root.contextTokens = 0;
         root.contextWindow = 0;
         root.error = "";
+        root.phase = "idle";
+        root.stopTurnTimers();
         if (root.started)
             process.write(JSON.stringify({ cmd: "load", sessionId: id }) + "\n");
     }
@@ -775,6 +900,7 @@ Singleton {
             return;
         root.stopping = false;
         root.started = true;
+        root.phase = "reconnecting";
     }
 
     function stop(): void {
@@ -783,6 +909,35 @@ Singleton {
         root.stopping = true;
         root.started = false;
         root.ready = false;
+        root.phase = "idle";
+        root.stopTurnTimers();
+    }
+
+    Timer {
+        id: firstReplyTimer
+
+        interval: root.firstReplyTimeout
+        repeat: false
+        onTriggered: root.failSlowTurn(Tr.tr("The agent did not start answering in time."))
+    }
+
+    Timer {
+        id: turnTimer
+
+        interval: root.turnTimeout
+        repeat: false
+        onTriggered: root.failSlowTurn(Tr.tr("The agent took too long to answer. The turn was cancelled."))
+    }
+
+    Timer {
+        id: reconnectTimer
+
+        interval: 1000
+        repeat: false
+        onTriggered: {
+            if (!root.started)
+                root.started = true;
+        }
     }
 
     Connections {
@@ -797,7 +952,7 @@ Singleton {
     Process {
         id: process
 
-        command: ["padilha-dsh", "--stdio"]
+        command: [root.backendBinary, "--stdio"]
         running: root.started
         stdinEnabled: true
 
@@ -816,11 +971,14 @@ Singleton {
             root.ready = false;
             root.streaming = false;
             root.started = false;
+            root.activeId = -1;
+            root.stopTurnTimers();
             if (root.stopping) {
                 root.stopping = false;
+                root.phase = "idle";
                 return;
             }
-            root.error = Tr.tr("DSH backend exited.");
+            root.scheduleReconnect();
         }
     }
 }
