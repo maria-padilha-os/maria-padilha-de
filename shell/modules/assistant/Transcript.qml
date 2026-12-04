@@ -114,6 +114,7 @@ Item {
     readonly property bool atBottom: list.contentY >= maxY - 2
     readonly property bool atTop: list.atYBeginning
     readonly property bool jumpVisible: jumpButton.visible
+    readonly property string accessibleLabel: Tr.tr("Conversation")
 
     signal copyRequested(string text)
     signal expandRequested(string id)
@@ -334,7 +335,7 @@ Item {
         model: messageModel
         cacheBuffer: 600
         Accessible.role: Accessible.List
-        Accessible.name: Tr.tr("Conversation")
+        Accessible.name: root.accessibleLabel
         reuseItems: true
 
         Keys.onPressed: event => {

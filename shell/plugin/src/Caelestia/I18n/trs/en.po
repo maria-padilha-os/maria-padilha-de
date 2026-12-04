@@ -9140,3 +9140,7 @@ msgstr "Conversation"
 #: modules/assistant/Transcript.qml
 msgid "You"
 msgstr "You"
+
+#: modules/assistant/Content.qml
+msgid "Type a message; Enter sends while idle and queues while the assistant works."
+msgstr "Type a message; Enter sends while idle and queues while the assistant works."

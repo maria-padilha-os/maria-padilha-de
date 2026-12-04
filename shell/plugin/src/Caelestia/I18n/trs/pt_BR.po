@@ -9171,3 +9171,7 @@ msgstr "Conversa"
 #: modules/assistant/Transcript.qml
 msgid "You"
 msgstr "Você"
+
+#: modules/assistant/Content.qml
+msgid "Type a message; Enter sends while idle and queues while the assistant works."
+msgstr "Digite uma mensagem; Enter envia quando ocioso e enfileira enquanto o assistente trabalha."

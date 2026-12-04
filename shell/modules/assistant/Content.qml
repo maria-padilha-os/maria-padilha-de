@@ -712,6 +712,80 @@ Item {
         }
     }
 
+    Loader {
+        active: Quickshell.env("PADILHA_CHAT_TEST") === "1"
+        sourceComponent: Component {
+            IpcHandler {
+                target: "chatTest"
+
+                function state(): string {
+                    const l = transcript.view;
+                    return JSON.stringify({
+                        phase: Assistant.phase,
+                        streaming: Assistant.streaming,
+                        ready: Assistant.ready,
+                        error: Assistant.error,
+                        messages: Assistant.messages.length,
+                        queue: root.queuedMessages.map(item => String(item.text || "")),
+                        question: Assistant.pendingQuestion,
+                        options: Assistant.pendingQuestionOptions.map(item => String(item.label || "")),
+                        composer: composer.text,
+                        action: { id: root.actionMessageId, role: root.actionMessageRole, text: root.actionMessageText },
+                        accessibility: {
+                            conversation: transcript.accessibleLabel,
+                            composer: composer.Accessible.name,
+                            status: assistantStatusLabel.Accessible.name
+                        },
+                        transcript: {
+                            y: l.contentY,
+                            height: l.contentHeight,
+                            viewport: l.height,
+                            count: l.count,
+                            atTop: transcript.atTop,
+                            atBottom: transcript.atBottom,
+                            follow: transcript.follow
+                        }
+                    });
+                }
+
+                function queuePush(text: string): void {
+                    const next = root.queuedMessages.slice();
+                    next.push({ text: text, attachments: [] });
+                    root.queuedMessages = next;
+                }
+
+                function queueMove(index: int, delta: int): void { root.moveQueued(index, delta); }
+                function queueEdit(index: int, value: string): void {
+                    if (index < 0 || index >= root.queuedMessages.length)
+                        return;
+                    const next = root.queuedMessages.slice();
+                    next[index] = Object.assign({}, next[index], { text: value });
+                    root.queuedMessages = next;
+                }
+                function queueRemove(index: int): void { root.removeQueued(index); }
+                function queueSend(index: int): void { root.sendQueuedAt(index); }
+                function queueClear(): void { root.queuedMessages = []; }
+                function queuePause(value: bool): void { root.queuePaused = value; }
+                function composerText(value: string): void { composer.text = value; }
+                function actionOpen(index: int): void {
+                    const message = Assistant.messages[index];
+                    if (message)
+                        root.openMessageActions(message.id, message.role, String(message.text || ""));
+                }
+                function action(name: string): void {
+                    if (name === "copy") root.actionCopy();
+                    else if (name === "retry") root.actionRetry();
+                    else if (name === "edit") root.actionEdit();
+                    else if (name === "delete") root.actionDelete();
+                }
+                function top(): void { transcript.follow = false; transcript.view.positionViewAtBeginning(); }
+                function jump(): void { transcript.follow = true; transcript.scrollToBottom(); }
+                function older(): void { root.loadOlderMessages(); }
+                function send(text: string): void { root.queuePaused = false; Assistant.send(text); }
+            }
+        }
+    }
+
     Process {
         id: copyMessageProc
 
@@ -1826,6 +1900,9 @@ Item {
                         id: composer
 
                         objectName: "assistantComposer"
+                        Accessible.role: Accessible.EditableText
+                        Accessible.name: placeholderText
+                        Accessible.description: Tr.tr("Type a message; Enter sends while idle and queues while the assistant works.")
                         anchors.fill: parent
                         anchors.margins: Tokens.padding.medium
                         wrapMode: TextArea.Wrap
@@ -1963,6 +2040,7 @@ Item {
                 color: Colours.palette.m3onSurfaceVariant
                 elide: Text.ElideRight
                 objectName: "assistantStatus"
+                id: assistantStatusLabel
             }
         }
         }

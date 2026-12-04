@@ -585,7 +585,7 @@ Singleton {
     function deleteMessage(id): void {
         if (!id || root.streaming)
             return;
-        root.allMessages = root.allMessages.filter(message => message.id !== id);
+        root.allMessages = root.allMessages.filter(message => String(message.id) !== String(id));
         root.visibleHistory = root.allMessages.length;
         root.messages = root.allMessages;
         root.snapshotSession();

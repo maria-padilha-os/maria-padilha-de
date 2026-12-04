@@ -3,10 +3,20 @@
 from __future__ import annotations
 
 import json
+import os
 import sys
 import time
 
 SESSION = "fake-session"
+HISTORY_COUNT = max(0, min(80, int(os.environ.get("PADILHA_FAKE_HISTORY", "0") or 0)))
+HISTORY = [
+    {
+        "role": "user" if index % 2 == 0 else "assistant",
+        "text": f"Mensagem histórica {index + 1}. " + ("Texto longo para exercitar a rolagem da transcrição. " * 4),
+        "index": index,
+    }
+    for index in range(HISTORY_COUNT)
+]
 
 
 def emit(payload: dict) -> None:
@@ -20,9 +30,9 @@ def ready() -> None:
         "backend": "fake",
         "models": [{"id": "fake", "name": "Fake model"}],
         "roots": [],
-        "history": [],
+        "history": HISTORY,
         "historyBefore": 0,
-        "historyTotal": 0,
+        "historyTotal": len(HISTORY),
         "sessionId": SESSION,
         "sessionTitle": "Fake session",
         "sessionOwned": False,
@@ -52,9 +62,9 @@ for raw in sys.stdin:
             "sessionId": SESSION,
             "sessionTitle": "Fake session",
             "sessionOwned": False,
-            "history": [],
+            "history": HISTORY,
             "historyBefore": 0,
-            "historyTotal": 0,
+            "historyTotal": len(HISTORY),
             "context": {"tokens": 0, "window": 8000, "usage": {}},
             "reasoningEffort": "",
         })
@@ -64,6 +74,24 @@ for raw in sys.stdin:
         text = str(request.get("text") or "")
         request_id = request.get("id")
         if "stall" in text.lower():
+            continue
+        if "ask" in text.lower():
+            time.sleep(0.1)
+            emit({"type": "activity", "id": request_id, "text": "Thinking…"})
+            emit({
+                "type": "question",
+                "id": request_id,
+                "text": "Qual opção?",
+                "options": [{"id": "1", "label": "Opção um"}, {"id": "2", "label": "Opção dois"}],
+            })
+            emit({"type": "done", "id": request_id, "text": "", "stop": "complete"})
+            continue
+        if "slow" in text.lower():
+            emit({"type": "activity", "id": request_id, "text": "Thinking…"})
+            for index in range(6):
+                time.sleep(0.12)
+                emit({"type": "assistant", "id": request_id, "text": "Resposta lenta. " * (index + 1)})
+            emit({"type": "done", "id": request_id, "text": "Resposta lenta. " * 6, "stop": "complete"})
             continue
         time.sleep(0.15)
         emit({"type": "activity", "id": request_id, "text": "Thinking…"})
