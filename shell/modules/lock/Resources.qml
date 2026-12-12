@@ -2,6 +2,7 @@ pragma ComponentBehavior: Bound
 
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Window
 import M3Shapes
 import Caelestia.Config
 import Caelestia.I18n
@@ -15,10 +16,12 @@ import qs.utils
 StyledRect {
     id: root
 
-    readonly property real fontScale: {
-        const diff = width / 391 - 1; // 391 is the width at 1080 height screen
-        return 1 + Math.pow(Math.abs(diff), 0.8) * Math.sign(diff);
-    }
+    // The reference layout was drawn for a 1080-high screen. The previous rule
+    // derived the scale from this panel's width against 391 px, which grows
+    // faster than the panel and reached ~1.9x text on a 2880x1800 display. Use
+    // the real screen height and clamp both ends, so a small laptop panel stays
+    // readable and a tall one does not blow up.
+    readonly property real fontScale: Math.max(0.85, Math.min(1.35, (Screen.height || 1080) / 1080))
 
     implicitHeight: layout.implicitHeight + layout.anchors.margins * 2
     radius: Tokens.rounding.extraLarge
