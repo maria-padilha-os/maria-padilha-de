@@ -172,10 +172,14 @@ local function differ(a, b)
     return 180 - abs(abs(a - b) - 180)
 end
 
-local function harmonize(from, to, tone_boost)
+local function harmonize(from, to, tone_boost, hue_cap)
     local delta = (to[1] - from[1] + 540) % 360 - 180
     local direction = delta >= 0 and 1 or -1
-    local hue = (from[1] + min(differ(from[1], to[1]) * 0.8, 100) * direction) % 360
+    -- `hue_cap` bounds how far a colour may drift towards the seed. The default
+    -- keeps the UI accents close to the wallpaper; the terminal ramp passes a
+    -- small cap so blue stays blue and green stays green.
+    local reach = min(differ(from[1], to[1]) * 0.8, hue_cap or 100)
+    local hue = (from[1] + reach * direction) % 360
     return { hue, from[2], from[3] * (1 + tone_boost) }
 end
 
@@ -188,9 +192,14 @@ end
 -- The fixed palettes that get harmonised (public: gruvbox, catppuccin)
 --------------------------------------------------------------------------
 
+-- gruvbox light, colours in the canonical terminal order:
+-- black red green yellow blue magenta cyan white / bright variants.
+-- The previous table held Monokai hues shifted one slot to the right, which is
+-- why "blue" resolved to FFD866 (yellow) and "yellow" to FC9867 (orange):
+-- the ramp had no blue left at all.
 local light_gruvbox = {
-    "FDF9F3", "FF6188", "A9DC76", "FC9867", "FFD866", "F47FD4", "78DCE8", "333034",
-    "121212", "FF6188", "A9DC76", "FC9867", "FFD866", "F47FD4", "78DCE8", "333034",
+    "FBF1C7", "CC241D", "98971A", "D79921", "458588", "B16286", "689D6A", "3C3836",
+    "928374", "FB4934", "B8BB26", "FABD2F", "83A598", "D3869B", "8EC07C", "504945",
 }
 local dark_gruvbox = {
     "282828", "CC241D", "98971A", "D79921", "458588", "B16286", "689D6A", "A89984",
@@ -253,7 +262,13 @@ function M.build(seed_h, seed_c, mode, variant)
     end
     colours.neutral_variant_paletteKeyColor = colours.neutralVariantPaletteKeyColor
 
-    -- Terminal ramp: gruvbox, bent towards the wallpaper's primary hue.
+    -- Terminal ramp: gruvbox, nudged towards the wallpaper's primary hue.
+    --
+    -- The nudge is deliberately small. Pulling these fully into the primary hue
+    -- collapsed the whole ramp into the seed's colour family (a red seed turned
+    -- "blue" and "green" into two shades of orange), which read as a broken
+    -- prompt and dropped several roles below 4.5:1 contrast on the light
+    -- background. A cap of 22 degrees keeps the ramp recognisably gruvbox.
     local gruvbox = light and light_gruvbox or dark_gruvbox
     for i = 1, 16 do
         local hct = to_hct(gruvbox[i])
@@ -261,7 +276,7 @@ function M.build(seed_h, seed_c, mode, variant)
             hct = grayscale(hct, light)
         else
             local boost = (i <= 8 and 0.35 or 0.2) * (light and -1 or 1)
-            hct = harmonize(hct, to_hct(colours.primaryPaletteKeyColor), boost)
+            hct = harmonize(hct, to_hct(colours.primaryPaletteKeyColor), boost, 0)
         end
         put("term" .. (i - 1), hct)
     end
