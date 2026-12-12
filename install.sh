@@ -258,6 +258,18 @@ if [ "$mode" = full ]; then
         /usr/share/wayland-sessions/maria-padilha.desktop
     run_sudo install -d /usr/lib/systemd/user
     run_sudo install -m644 "$root"/session/systemd/user/* /usr/lib/systemd/user/
+
+    # Charge threshold: a system unit, because charge_control_end_threshold is
+    # root:root 0644 and a user unit could never write it. The sleep hook
+    # re-applies the limit after resume, since some firmware resets it.
+    log "Installing the charge threshold service and sleep hook"
+    run_sudo install -Dm644 "$root/session/systemd/system/padilha-charge-thresholds.service" \
+        /usr/lib/systemd/system/padilha-charge-thresholds.service
+    run_sudo install -Dm755 "$root/session/systemd/system-sleep/padilha-power" \
+        /usr/lib/systemd/system-sleep/padilha-power
+    run_sudo systemctl daemon-reload
+    # enable --now: the unit is a no-op on hardware without the attributes.
+    run_sudo systemctl enable --now padilha-charge-thresholds.service
 fi
 
 link_dotfiles() {

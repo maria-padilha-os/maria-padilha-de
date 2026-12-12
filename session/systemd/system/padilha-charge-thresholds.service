@@ -1,0 +1,24 @@
+# Apply the charge window once, at boot, when the kernel exposes the standard
+# power_supply threshold attributes.
+#
+# This is a *system* unit, not a user one: /sys/class/power_supply/*/charge_*
+# is root:root 0644, so a user unit could read the value but never write it.
+#
+# A oneshot with no timer and no Restart=: the charge controller enforces the
+# limit in firmware once written, so there is nothing to poll. Resume is
+# handled by the systemd-sleep hook, not by this unit.
+[Unit]
+Description=Maria Padilha charge threshold
+Documentation=file:///usr/lib/maria-padilha/share/power.conf
+ConditionPathIsDirectory=/sys/class/power_supply
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# Reads the policy, writes only attributes the kernel exposes. Exits 0 when the
+# hardware has no threshold attribute, so a desktop machine is not an error.
+ExecStart=/usr/lib/maria-padilha/bin/padilha-charge-thresholds --apply --quiet
+
+[Install]
+WantedBy=multi-user.target

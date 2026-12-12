@@ -1,0 +1,200 @@
+#!/bin/sh
+# Apply the configured charge window when the kernel exposes the standard
+# power_supply threshold attributes.
+#
+# Why this exists: this machine sits on mains almost all day. A Li-ion cell
+# held at 100% stays at its highest cell voltage for months, and that — not
+# "overcharging", which a modern charge controller prevents — is the cheap way
+# to lose capacity. Stopping at 80% costs nothing while plugged in.
+#
+# Runs once as root from padilha-charge-thresholds.service, and again after
+# resume. --dry-run reads sysfs only and is safe as a normal user. There is no
+# daemon, no timer and no polling loop: the firmware enforces the limit once
+# written, so a second write is pointless and this helper exits.
+#
+# Only charge_control_start_threshold and charge_control_end_threshold are
+# written. Hardware without them is a documented no-op; no vendor-specific
+# register is ever touched.
+
+set -eu
+
+ROOT=$(CDPATH='' cd -- "$(dirname -- "$0")/.." 2>/dev/null && pwd || printf '/usr/lib/maria-padilha')
+CONFIG_FILE="${PADILHA_POWER_CONFIG:-/etc/maria-padilha/power.conf}"
+if [ ! -f "$CONFIG_FILE" ]; then
+    CONFIG_FILE="$ROOT/share/power.conf"
+fi
+SYSFS="${PADILHA_POWER_SYSFS:-/sys}"
+APPLY=false
+QUIET=false
+
+die() {
+    printf 'FAIL %s\n' "$*" >&2
+    exit 1
+}
+
+log() {
+    [ "$QUIET" = true ] || printf '%s\n' "$*"
+}
+
+usage() {
+    cat <<'EOF'
+Usage: padilha-charge-thresholds [options]
+
+Options:
+  --apply         write supported thresholds (requires root)
+  --dry-run       print the plan without writing (default)
+  --sysfs DIR     read and write under DIR instead of /sys
+  --config FILE   read policy from FILE instead of /etc/maria-padilha/power.conf
+  --quiet         suppress successful per-attribute lines
+  -h, --help      show this help
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --apply) APPLY=true ;;
+        --dry-run) APPLY=false ;;
+        --sysfs)
+            [ "$#" -ge 2 ] || die "--sysfs needs a directory"
+            SYSFS="$2"
+            shift
+            ;;
+        --config)
+            [ "$#" -ge 2 ] || die "--config needs a file"
+            CONFIG_FILE="$2"
+            shift
+            ;;
+        --quiet) QUIET=true ;;
+        -h | --help)
+            usage
+            exit 0
+            ;;
+        *)
+            usage >&2
+            die "unknown option: $1"
+            ;;
+    esac
+    shift
+done
+
+[ -d "$SYSFS" ] || die "sysfs path does not exist: $SYSFS"
+[ -f "$CONFIG_FILE" ] || die "power policy file does not exist: $CONFIG_FILE"
+# shellcheck source=/dev/null
+. "$CONFIG_FILE"
+
+read_value() {
+    local_file="$1"
+    [ -r "$local_file" ] || {
+        printf ''
+        return 0
+    }
+    tr -d '\r\n\000' <"$local_file" 2>/dev/null || true
+}
+
+is_uint() {
+    case "${1:-}" in
+        '' | *[!0-9]*) return 1 ;;
+        *) return 0 ;;
+    esac
+}
+
+case "${PADILHA_CHARGE_THRESHOLD_MODE:-off}" in
+    off)
+        log "charge threshold mode is off; nothing to do"
+        exit 0
+        ;;
+    apply-if-supported) ;;
+    *) die "unknown PADILHA_CHARGE_THRESHOLD_MODE: $PADILHA_CHARGE_THRESHOLD_MODE" ;;
+esac
+
+START="${PADILHA_CHARGE_THRESHOLD_START:-0}"
+END="${PADILHA_CHARGE_THRESHOLD_END:-80}"
+
+is_uint "$START" || die "PADILHA_CHARGE_THRESHOLD_START must be an integer"
+is_uint "$END" || die "PADILHA_CHARGE_THRESHOLD_END must be an integer"
+[ "$START" -ge 0 ] && [ "$START" -le 100 ] || die "start must be 0..100"
+[ "$END" -ge 1 ] && [ "$END" -le 100 ] || die "end must be 1..100"
+[ "$START" -lt "$END" ] || die "charge threshold start must be lower than end"
+
+if [ "$APPLY" = true ] && [ "$(id -u)" -ne 0 ]; then
+    die "applying charge thresholds requires root; use --dry-run as a normal user"
+fi
+
+write_threshold() {
+    path="$1"
+    value="$2"
+    current=$(read_value "$path")
+
+    if [ "$current" = "$value" ]; then
+        log "$(basename "$(dirname "$path")"): $(basename "$path") already $value"
+        return 0
+    fi
+
+    if [ "$APPLY" = true ]; then
+        printf '%s\n' "$value" >"$path" || die "cannot write $path"
+        log "set $(basename "$(dirname "$path")")/$(basename "$path") = $value (was ${current:-unknown})"
+    else
+        log "would set $(basename "$(dirname "$path")")/$(basename "$path") = $value (current: ${current:-unknown})"
+    fi
+}
+
+supported=0
+batteries=0
+
+for dir in "$SYSFS"/class/power_supply/*; do
+    [ -d "$dir" ] || continue
+    type_lc=$(read_value "$dir/type" | tr '[:upper:]' '[:lower:]')
+    [ "$type_lc" = "battery" ] || continue
+
+    batteries=$((batteries + 1))
+    name=$(basename "$dir")
+    present=$(read_value "$dir/present")
+    [ -n "$present" ] || present=1
+    if [ "$present" != 1 ]; then
+        log "$name: battery not present; skipped"
+        continue
+    fi
+
+    start_file="$dir/charge_control_start_threshold"
+    end_file="$dir/charge_control_end_threshold"
+    has_start=false
+    has_end=false
+    [ -e "$start_file" ] && has_start=true
+    [ -e "$end_file" ] && has_end=true
+
+    if [ "$has_start" = false ] && [ "$has_end" = false ]; then
+        log "$name: no standard charge threshold attribute; no-op"
+        continue
+    fi
+
+    supported=$((supported + 1))
+
+    # Keep every intermediate window valid: when moving the upper bound below
+    # the current lower bound, the lower bound has to move first (and vice
+    # versa). This hardware exposes no start threshold, so the branch only
+    # matters for machines that do.
+    current_start=$(read_value "$start_file")
+    current_end=$(read_value "$end_file")
+    if [ "$has_start" = true ] && [ "$has_end" = true ] &&
+        is_uint "$current_start" && is_uint "$current_end" &&
+        [ "$END" -le "$current_start" ]; then
+        write_threshold "$start_file" "$START"
+        write_threshold "$end_file" "$END"
+    elif [ "$has_start" = true ] && [ "$has_end" = true ] &&
+        is_uint "$current_start" && is_uint "$current_end" &&
+        [ "$START" -ge "$current_end" ]; then
+        write_threshold "$end_file" "$END"
+        write_threshold "$start_file" "$START"
+    else
+        [ "$has_start" = true ] && write_threshold "$start_file" "$START"
+        [ "$has_end" = true ] && write_threshold "$end_file" "$END"
+    fi
+done
+
+if [ "$batteries" -eq 0 ]; then
+    log "no battery in $SYSFS/class/power_supply; nothing to do"
+elif [ "$supported" -eq 0 ]; then
+    log "no battery exposes a standard charge threshold; no-op"
+fi
+
+exit 0
