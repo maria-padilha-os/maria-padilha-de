@@ -18,6 +18,11 @@ depends=(
     'quickshell'
     'qt6-base'
     'qt6-declarative'
+    # The shell imports M3Shapes in 14 QML files. Without it the whole scene
+    # fails to build and `qs` exits 255 before drawing anything, which looks
+    # like a failed login. AUR only, hence the -git suffix.
+    'qt6-m3shapes-git'
+    'qt6-imageformats'
     'libpipewire'
     'aubio'
     'libcava'
@@ -48,11 +53,14 @@ depends=(
     'cliphist'
     'fuzzel'
     'papirus-icon-theme'
+    # The bar's power popout reads these. Without the daemon the shell logs a
+    # missing-service warning and the power controls do nothing.
+    'power-profiles-daemon'
 )
 optdepends=(
     'greetd: login greeter daemon for the Maria Padilha greeter'
     'cage: kiosk compositor for the Maria Padilha greeter'
-    'sass: Discord theme compilation'
+    'dart-sass: Discord theme compilation'
     'neovim: alternative editor (install.sh --editor nvim)'
     'thunderbird: optional Office/Mail app and mailto: handler (install.sh --with-office-mail)'
     'clang: C/C++/Objective-C language server for micro (clangd)'

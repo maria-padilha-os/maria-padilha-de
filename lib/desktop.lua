@@ -216,6 +216,14 @@ local function size(path)
     return text and tonumber(text) or nil
 end
 
+-- capture() returns an empty string, not nil, when the command fails or prints
+-- nothing. An empty string is truthy in Lua, so `if capture(...)` is always
+-- true. Tool detection has to look at the text itself.
+local function present(cmd)
+    local text = capture(cmd)
+    return text ~= nil and text:match("%S") ~= nil
+end
+
 -- Returns a list of { level, name, detail }; level is "ok", "warn" or "fail".
 function M.diagnostics()
     local out = {}
@@ -225,13 +233,13 @@ function M.diagnostics()
 
     -- Tools the theme and the session need.
     for _, tool in ipairs({ "magick", "qs", "hyprctl", "notify-send" }) do
-        if capture("command -v " .. tool) then
+        if present("command -v " .. tool) then
             add("ok", tool, "on PATH")
         else
             add("fail", tool, "missing from PATH")
         end
     end
-    if capture("command -v sass") then
+    if present("command -v sass") then
         add("ok", "sass", "Discord themes will compile")
     else
         add("warn", "sass", "missing: Discord clients keep their old theme")

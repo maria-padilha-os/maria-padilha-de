@@ -25,7 +25,13 @@ for mode in light dark; do
     profile="$home/.config/thunderbird/solo"
     css="$profile/chrome/padilha.css"
 
-    "$theme" apply --seed ff1a1a --mode "$mode" --prefix "$prefix" --no-signals >/dev/null 2>&1
+    # The theme and the writer must agree on where the palette lives. Run the
+    # theme inside the same isolated HOME the writer will read from, instead of
+    # prefixing the real XDG directories onto $tmp: the writer resolves
+    # scheme.json through HOME/XDG_STATE_HOME, never through --prefix.
+    HOME="$home" XDG_CONFIG_HOME="$home/.config" XDG_STATE_HOME="$home/.local/state" \
+        XDG_DATA_HOME="$home/.local/share" \
+        "$theme" apply --seed ff1a1a --mode "$mode" --no-signals >/dev/null 2>&1
     mkdir -p "$profile"
     cat >"$home/.config/thunderbird/profiles.ini" <<'INI'
 [Profile0]

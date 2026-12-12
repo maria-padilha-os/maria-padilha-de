@@ -154,7 +154,7 @@ if not profile then
     os.exit(0)
 end
 
-local scheme_path = home .. "/.local/state/caelestia/scheme.json"
+local scheme_path = (os.getenv("XDG_STATE_HOME") or (home .. "/.local/state")) .. "/caelestia/scheme.json"
 local scheme_text = read_file(scheme_path)
 if not scheme_text then
     io.stderr:write("cannot read " .. scheme_path .. "\n")
