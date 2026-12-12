@@ -47,6 +47,24 @@ Per-monitor shell settings still live in
 configuration reference. They are read by the native `Caelestia.Config`
 module; the model above only decides which outputs are live.
 
+Size and typography tokens override in the same directory, in
+`~/.config/padilha/monitors/<connector>/shell-tokens.json`. That file is how a
+HiDPI panel is handled without touching the compositor's `scale`: a 2880x1800
+tablet panel still reports the same logical box as a 1080p monitor, so the
+shell would draw everything physically smaller. Raising the tokens there (for
+example `sizes.bar.innerWidth`, `sizes.notifs.width` and
+`appearance.font.scale`) restores the intended proportions on that output
+only, and leaves the 1080p monitor untouched.
+
+The per-monitor layers require the `forScreen` support in the native
+`Caelestia.Config` module, so an older install silently ignores the directory.
+After a shell update, check it is present with
+`strings /usr/lib/qt6/qml/Caelestia/lib/libcaelestia-config.so | grep -c forScreen`
+(zero means the installed build predates the feature). The two files stay
+separate: `shell.json` carries behaviour and `appearance.font.scale`, while
+`shell-tokens.json` carries `sizes.*` and `appearance` token nodes; a key in
+the wrong file is ignored.
+
 ## Panel positions per output
 
 `shell/services/PanelLayout.qml` persists a small metadata file:
