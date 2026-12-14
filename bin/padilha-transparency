@@ -18,7 +18,12 @@ case "$arg" in
     on) enabled=true ;;
     off) enabled=false ;;
 esac
-base=$(jq -r '.appearance.transparency.base // 0.85' "$shell_json" 2>/dev/null || printf '0.85')
+# The settings slider passes the base opacity explicitly so the terminal
+# follows a drag before shell.json is saved (it debounces 500 ms).
+base=${2:-}
+case "$base" in
+    '' | *[!0-9.]*) base=$(jq -r '.appearance.transparency.base // 0.85' "$shell_json" 2>/dev/null || printf '0.85') ;;
+esac
 # The terminal looks better a little lighter than the shell's base surface;
 # keep it relative to the setting with a floor so text remains readable.
 opacity=$(awk -v b="$base" 'BEGIN {

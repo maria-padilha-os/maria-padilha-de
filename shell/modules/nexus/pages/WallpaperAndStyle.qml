@@ -10,12 +10,20 @@ import qs.components
 import qs.components.controls
 import qs.components.images
 import qs.services
+import qs.utils
 import qs.modules.nexus.common
 
 PageBase {
     id: root
 
     title: Tr.tr("Wallpaper & style")
+
+    Timer {
+        id: transparencySyncTimer
+
+        interval: 150
+        onTriggered: Quickshell.execDetached(["padilha-transparency", Colours.transparency.enabled ? "on" : "off", String(Tokens.transparency.base)])
+    }
 
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -200,8 +208,35 @@ PageBase {
             checked: Colours.transparency.enabled
             onToggled: {
                 GlobalConfig.appearance.transparency.enabled = checked;
-                Quickshell.execDetached(["padilha-transparency", checked ? "on" : "off"]);
+                Quickshell.execDetached(["padilha-transparency", checked ? "on" : "off", String(Tokens.transparency.base)]);
             }
+        }
+
+        SliderRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+
+            icon: "opacity"
+            label: Tr.tr("Base opacity")
+            subtext: Tr.tr("Opacity of the base surface (bar and drawers)")
+            valueLabel: Strings.percentOne(value)
+            value: Tokens.transparency.base
+            enabled: Colours.transparency.enabled
+            onMoved: v => {
+                GlobalConfig.appearance.transparency.base = v;
+                transparencySyncTimer.restart();
+            }
+        }
+
+        SliderRow {
+            Layout.topMargin: Tokens.spacing.extraSmall / 2 - parent.spacing
+
+            icon: "layers"
+            label: Tr.tr("Layer opacity")
+            subtext: Tr.tr("Opacity of cards and controls on top of the base surface")
+            valueLabel: Strings.percentOne(value)
+            value: Tokens.transparency.layers
+            enabled: Colours.transparency.enabled
+            onMoved: v => GlobalConfig.appearance.transparency.layers = v
         }
 
         ToggleRow {

@@ -45,6 +45,8 @@ QtObject {
         { pageIdx: 0, subPageIdx: -1, label: Tr.tr("Themes"), description: Tr.tr("Day and night theme pairs"), keywords: "theme night day schedule" },
         { pageIdx: 0, subPageIdx: -1, label: Tr.tr("Display wallpaper"), description: Tr.tr("Draw the wallpaper behind the shell"), keywords: "background wallpaper" },
         { pageIdx: 0, subPageIdx: -1, label: Tr.tr("Transparency"), description: Tr.tr("Transparency of shell surfaces and layers"), keywords: "opacity blur translucent | Base %1, layers %2" },
+        { pageIdx: 0, subPageIdx: -1, label: Tr.tr("Base opacity"), description: Tr.tr("Opacity of the base surface (bar and drawers)"), keywords: "transparency alpha opacity surface bar drawers" },
+        { pageIdx: 0, subPageIdx: -1, label: Tr.tr("Layer opacity"), description: Tr.tr("Opacity of cards and controls on top of the base surface"), keywords: "transparency alpha opacity layers cards controls" },
         { pageIdx: 0, subPageIdx: -1, label: Tr.tr("Dark theme"), description: Tr.tr("Use the dark colour scheme"), keywords: "dark light appearance" },
         { pageIdx: 0, subPageIdx: -1, label: Tr.tr("Wallpaper disabled"), description: Tr.tr("The wallpaper is turned off"), keywords: "wallpaper off" },
         { pageIdx: 0, subPageIdx: -1, label: Tr.tr("Featured wallpaper"), description: Tr.tr("Pick from the featured collection"), keywords: "wallpaper featured" },

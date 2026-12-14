@@ -4647,6 +4647,22 @@ msgid "Base %1, layers %2"
 msgstr "Base %1, camadas %2"
 
 #: modules/nexus/pages/WallpaperAndStyle.qml modules/nexus/SettingsCatalog.qml
+msgid "Base opacity"
+msgstr "Opacidade da base"
+
+#: modules/nexus/pages/WallpaperAndStyle.qml modules/nexus/SettingsCatalog.qml
+msgid "Opacity of the base surface (bar and drawers)"
+msgstr "Opacidade da superfície base (barra e gavetas)"
+
+#: modules/nexus/pages/WallpaperAndStyle.qml modules/nexus/SettingsCatalog.qml
+msgid "Layer opacity"
+msgstr "Opacidade das camadas"
+
+#: modules/nexus/pages/WallpaperAndStyle.qml modules/nexus/SettingsCatalog.qml
+msgid "Opacity of cards and controls on top of the base surface"
+msgstr "Opacidade dos cartões e controles sobre a superfície base"
+
+#: modules/nexus/pages/WallpaperAndStyle.qml modules/nexus/SettingsCatalog.qml
 msgid "Dark theme"
 msgstr "Tema escuro"
 
