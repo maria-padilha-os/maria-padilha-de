@@ -18,18 +18,18 @@ PageBase {
 
     title: Tr.tr("Wallpaper & style")
 
-    Timer {
-        id: transparencySyncTimer
-
-        interval: 150
-        onTriggered: Quickshell.execDetached(["padilha-transparency", Colours.transparency.enabled ? "on" : "off", String(Tokens.transparency.base)])
-    }
-
     ColumnLayout {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         width: root.cappedWidth
         spacing: Tokens.spacing.large
+
+        Timer {
+            id: transparencySyncTimer
+
+            interval: 150
+            onTriggered: Quickshell.execDetached(["padilha-transparency", Colours.transparency.enabled ? "on" : "off", String(Tokens.transparency.base)])
+        }
 
         StyledClippingRect {
             id: wallWrapper
