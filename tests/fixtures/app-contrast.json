@@ -281,6 +281,42 @@
         { "name": "disabled control", "fg": "outline", "bg": "surface", "minimum": 3.0 },
         { "name": "equalizer", "fg": "secondary", "bg": "surface", "minimum": 3.0 }
       ]
+    },
+    "codewhale": {
+      "template": "share/templates/codewhale.json",
+      "destination": "codewhale/themes/padilha.json",
+      "templateName": "codewhale.json",
+      "required": [
+        "schema_version", "base", "surface_bg", "panel_bg", "elevated_bg",
+        "composer_bg", "selection_bg", "header_bg", "footer_bg", "text_dim",
+        "text_hint", "text_muted", "text_body", "text_soft", "border",
+        "accent_primary", "accent_secondary", "accent_action", "error_fg",
+        "error_hover", "error_surface", "error_border", "error_text",
+        "warning", "success", "info", "mode_agent", "mode_yolo", "mode_plan",
+        "mode_operate", "permission_ask", "permission_auto_review",
+        "permission_full_access", "status_ready", "status_working",
+        "status_warning", "diff_added_fg", "diff_deleted_fg", "diff_added_bg",
+        "diff_deleted_bg", "tool_running", "tool_success", "tool_failed"
+      ],
+      "pairs": [
+        { "name": "body text", "fg": "onSurface", "bg": "surface", "minimum": 4.5 },
+        { "name": "soft text", "fg": "onSurfaceVariant", "bg": "surface", "minimum": 4.5 },
+        { "name": "muted text", "fg": "outline", "bg": "surface", "minimum": 4.5 },
+        { "name": "primary accent", "fg": "primary", "bg": "surface", "minimum": 4.5 },
+        { "name": "secondary accent", "fg": "secondary", "bg": "surface", "minimum": 4.5 },
+        { "name": "action accent", "fg": "tertiary", "bg": "surface", "minimum": 4.5 },
+        { "name": "error text", "fg": "error", "bg": "surface", "minimum": 4.5 },
+        { "name": "success text", "fg": "success", "bg": "surface", "minimum": 4.5 },
+        { "name": "info text", "fg": "blue", "bg": "surface", "minimum": 4.5 },
+        { "name": "panel text", "fg": "onSurface", "bg": "surfaceContainerLow", "minimum": 4.5 },
+        { "name": "elevated text", "fg": "onSurface", "bg": "surfaceContainer", "minimum": 4.5 },
+        { "name": "elevated muted text", "fg": "onSurfaceVariant", "bg": "surfaceContainer", "minimum": 4.5 },
+        { "name": "selected text", "fg": "onPrimaryContainer", "bg": "primaryContainer", "minimum": 4.5 },
+        { "name": "error surface text", "fg": "onErrorContainer", "bg": "errorContainer", "minimum": 4.5 },
+        { "name": "diff added", "fg": "onSuccessContainer", "bg": "successContainer", "minimum": 4.5 },
+        { "name": "diff deleted", "fg": "onErrorContainer", "bg": "errorContainer", "minimum": 4.5 },
+        { "name": "border", "fg": "outline", "bg": "surfaceContainer", "minimum": 3.0 }
+      ]
     }
   }
 }

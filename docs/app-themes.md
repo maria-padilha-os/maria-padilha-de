@@ -24,6 +24,7 @@ several seeds and all four palette variants in both light and dark modes.
 | micro | `~/.config/micro/colorschemes/padilha.micro` | `share/templates/micro.micro` | Default and syntax text, comments, strings, identifiers, gutters, status/tab bars, selection, search, cursor line, diffs, whitespace warnings, divider |
 | Midnight Commander | `~/.local/share/mc/skins/caelestia.ini` | `share/templates/mc-skin.ini`, `lib/mcskin.lua` | Panels, dialogs, menus, menus in the top/bottom bars, help, editor line state and frame, file highlights, diffs, selected/marked/disabled states |
 | Spicetify | `~/.config/spicetify/Themes/caelestia/color.ini` | `share/templates/spicetify-dark.ini`, `share/templates/spicetify-light.ini` | Text, subtext, cards, sidebar, player, notifications and error notifications, selected row, hover highlight, buttons, equalizer; optional client theme |
+| Codewhale | `~/.codewhale/themes/padilha.json` | `share/templates/codewhale.json` | Surfaces, panels, composer, selection, header/footer, body, soft and muted text, border, primary/secondary/action accents, error, warning, success and info, mode and permission chips, status, diff added/deleted, tool running/success/failed; selects `theme = "custom:padilha"` in `settings.toml` |
 
 ## Reload behaviour
 
@@ -35,6 +36,7 @@ several seeds and all four palette variants in both light and dark modes.
 | micro | Reads the colourscheme on the next launch; select `padilha` as the colourscheme |
 | Midnight Commander | The Maria Padilha fork reloads the skin on `SIGUSR1`; upstream mc keeps its current skin until restart |
 | Spicetify | Run `spicetify apply` (or `spicetify refresh`) after the theme engine writes the file |
+| Codewhale | Reads the selected user theme at startup; reopen the TUI (or run `/theme custom:padilha`) after a palette change |
 
 ## Optional applications
 
@@ -69,6 +71,7 @@ return {
         enableMicro = false,
         enableMc = false,
         enableSpicetify = false,
+        enableCodewhale = false,
     },
 }
 ```

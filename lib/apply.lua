@@ -342,6 +342,44 @@ local function config_value(config, key, default)
     return default
 end
 
+-- Rewrite only the top-level `theme = "..."` line of a TOML file. Returns the
+-- new text and whether it changed, so an apply with the same palette does not
+-- touch settings.toml (and a missing key is added once, near the top).
+local function select_theme(text, wanted)
+    local quoted = string.format('theme = "%s"', wanted)
+    local ends_nl = text:sub(-1) == "\n"
+    local lines = {}
+    for line in text:gmatch("([^\n]*)\n") do
+        lines[#lines + 1] = line
+    end
+    if not ends_nl and text ~= "" then
+        lines[#lines + 1] = text:match("([^\n]*)$")
+    end
+
+    local found, changed = false, false
+    for i, line in ipairs(lines) do
+        if line:match("^theme%s*=") then
+            found = true
+            if line ~= quoted then
+                lines[i] = quoted
+                changed = true
+            end
+        end
+    end
+    if not found then
+        table.insert(lines, 1, quoted)
+        changed = true
+    end
+    if not changed then
+        return text, false
+    end
+    local updated = table.concat(lines, "\n")
+    if ends_nl or not found then
+        updated = updated .. "\n"
+    end
+    return updated, true
+end
+
 -- scheme, { config = <table from cli.json, optional>, prefix = dir, signals = bool, dconf = bool }
 function M.apply(scheme, opts)
     opts = opts or {}
@@ -492,6 +530,43 @@ function M.apply(scheme, opts)
                 end
             else
                 errors[#errors + 1] = "mc skin: " .. tostring(write_err)
+            end
+        end
+    end
+
+    -- Codewhale (the terminal coding agent) reads a user theme overlay from
+    -- ~/.codewhale/themes/<name>.json and selects it with
+    -- `theme = "custom:<name>"` in settings.toml. The overlay is a partial
+    -- colour map over a compiled base; writing it on every palette apply
+    -- keeps the TUI on the same light/dark scheme as the desktop. Only the
+    -- theme key is touched, so the rest of the user's settings survive.
+    if config_value(config, "enableCodewhale", true) ~= false then
+        local codewhale_dir = (opts.prefix or "") .. home .. "/.codewhale"
+        local template = read_template("codewhale.json")
+        if template then
+            local good, rendered = pcall(T.render, template, colours, { hash = true, mode = scheme.mode })
+            if not good then
+                errors[#errors + 1] = "codewhale: " .. tostring(rendered)
+            else
+                local wrote, write_err = M.write(codewhale_dir .. "/themes/padilha.json", rendered)
+                if wrote then
+                    written[#written + 1] = "codewhale/themes/padilha.json"
+                else
+                    errors[#errors + 1] = "codewhale: " .. tostring(write_err)
+                end
+                local settings_path = codewhale_dir .. "/settings.toml"
+                local settings = read_file(settings_path)
+                if settings then
+                    local updated, changed = select_theme(settings, "custom:padilha")
+                    if changed then
+                        local saved, save_err = M.write(settings_path, updated)
+                        if saved then
+                            written[#written + 1] = "codewhale/settings.toml"
+                        else
+                            errors[#errors + 1] = "codewhale settings: " .. tostring(save_err)
+                        end
+                    end
+                end
             end
         end
     end

@@ -3,8 +3,10 @@
 -- Templates use `{{ $name }}` for a colour and `{{ $mode }}` for the scheme
 -- mode; that is almost the whole language. `{{ $name | rgb }}` writes the same
 -- colour as `r,g,b`, for formats such as KDE's window-manager blend fields
--- that cannot take a hex value. `hash` says whether a plain colour wants
--- `#rrggbb` or bare `rrggbb` (theme files that add their own #).
+-- that cannot take a hex value. `{{ $mode | lower }}` writes the mode in
+-- lowercase for schemas that compare against "light"/"dark". `hash` says
+-- whether a plain colour wants `#rrggbb` or bare `rrggbb` (theme files that
+-- add their own #).
 --
 -- An unknown colour is an error, not an empty string: a template that asks
 -- for a role the scheme does not have is a bug in one of the two, and it
@@ -30,10 +32,12 @@ function M.render(text, colours, opts)
     local rendered = text:gsub(PLACEHOLDER, function(name, raw_filter)
         local filter = filter_name(raw_filter)
         if name == "mode" then
-            if filter ~= "" then
-                fail("the mode placeholder does not take a filter")
+            if filter == "" then
+                return (opts.mode or ""):gsub("^%l", string.upper)
+            elseif filter == "lower" then
+                return (opts.mode or ""):lower()
             end
-            return (opts.mode or ""):gsub("^%l", string.upper)
+            fail("the mode placeholder takes no filter or 'lower'")
         end
         local value = colours[name]
         if not value then

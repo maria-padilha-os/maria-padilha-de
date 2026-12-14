@@ -234,6 +234,45 @@ check "the pinned bar palette is black" "[ \"$bar_bg\" = 000000 ]" "background $
 
 check "spicetify gets a colour.ini" "test -s '$tmp/tree/home/machine/.config/spicetify/Themes/caelestia/color.ini'"
 
+codewhale_theme="$tmp/tree/home/machine/.codewhale/themes/padilha.json"
+check "codewhale gets a user theme" "test -s '$codewhale_theme'"
+check "codewhale theme is valid JSON" "/usr/bin/python3 -m json.tool < '$codewhale_theme' > /dev/null"
+codewhale_base=$(/usr/bin/python3 -c "import json;print(json.load(open('$codewhale_theme'))['base'])")
+check "codewhale theme selects the schema base mode" "[ \"$codewhale_base\" = dark ]" "base $codewhale_base"
+codewhale_bg=$(/usr/bin/python3 -c "import json;print(json.load(open('$codewhale_theme'))['colors']['surface_bg'])")
+codewhale_fg=$(/usr/bin/python3 -c "import json;print(json.load(open('$codewhale_theme'))['colors']['text_body'])")
+codewhale_surf=$(/usr/bin/python3 -c "import json;print(json.load(open('$scheme_json'))['colours']['surface'])")
+codewhale_on=$(/usr/bin/python3 -c "import json;print(json.load(open('$scheme_json'))['colours']['onSurface'])")
+check "codewhale theme carries the scheme surface and text" \
+    "[ \"$codewhale_bg\" = \"#$codewhale_surf\" ] && [ \"$codewhale_fg\" = \"#$codewhale_on\" ]" \
+    "$codewhale_bg/$codewhale_fg vs #$codewhale_surf/#$codewhale_on"
+
+# A user settings.toml that already picked another theme is switched to the
+# generated one without losing the other keys. Without the file, nothing is
+# invented.
+cw_tree="$tmp/codewhale-tree"
+mkdir -p "$cw_tree/home/machine/.codewhale"
+printf 'calm_mode = true\ntheme = "system"\nlocale = "auto"\n' \
+    > "$cw_tree/home/machine/.codewhale/settings.toml"
+"$theme" apply --seed ff1a1a --mode light --prefix "$cw_tree" --no-signals > /dev/null 2>&1
+check "codewhale settings switch to the generated theme" \
+    "grep -qx 'theme = \"custom:padilha\"' '$cw_tree/home/machine/.codewhale/settings.toml'"
+check "codewhale settings keep the other keys" \
+    "grep -qx 'calm_mode = true' '$cw_tree/home/machine/.codewhale/settings.toml' && grep -qx 'locale = \"auto\"' '$cw_tree/home/machine/.codewhale/settings.toml'"
+check "codewhale light apply writes the light base" \
+    "[ \"$(/usr/bin/python3 -c "import json;print(json.load(open('$cw_tree/home/machine/.codewhale/themes/padilha.json'))['base'])")\" = light ]"
+check "codewhale keeps one theme line after repeated applies" \
+    "[ \$(grep -c '^theme[[:space:]]*=' '$cw_tree/home/machine/.codewhale/settings.toml') -eq 1 ]"
+check "a missing codewhale settings is left missing" \
+    "! test -e '$tmp/tree/home/machine/.codewhale/settings.toml'"
+
+mkdir -p "$tmp/cw-off/home/padilha"
+printf 'return { theme = { enableCodewhale = false } }\n' > "$tmp/cw-off/home/padilha/theme.lua"
+XDG_CONFIG_HOME="$tmp/cw-off/home" "$theme" apply --seed ff1a1a --mode dark \
+    --prefix "$tmp/cw-off-tree" --no-signals > /dev/null 2>&1
+check "theme.lua can disable the codewhale theme" \
+    "! test -e '$tmp/cw-off-tree/home/machine/.codewhale/themes/padilha.json'"
+
 # Discord is opt-in: a client directory alone must not receive a theme. Once
 # enableDiscord is set, apply writes the standalone stylesheet for the active
 # palette. The contract check below covers both modes in one pass.
