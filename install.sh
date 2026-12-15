@@ -277,9 +277,10 @@ link_dotfiles() {
     local config="${XDG_CONFIG_HOME:-$HOME/.config}"
     local name dst backup file dots
     for name in "$@"; do
-        if [ "$name" = firefox ]; then
-            # Firefox files live in its profile, not ~/.config. padilha-dots
-            # detects the profile; no ~/.config/firefox directory is created.
+        if [ "$name" = firefox ] || [ "$name" = thunderbird ]; then
+            # Firefox and Thunderbird files live in their profiles, not
+            # ~/.config. padilha-dots detects each profile; no
+            # ~/.config/{firefox,thunderbird} directory is created or moved.
             continue
         fi
         if [ "$name" = micro ]; then
@@ -326,12 +327,13 @@ if (( with_dotfiles )); then
     fi
 
     if [ "$mode" = full ]; then
-        # Firefox can only be installed after its first launch, so padilha-dots
-        # skips it cleanly here and installs it when run again later.
+        # Firefox and Thunderbird can only be installed after their first
+        # launch, so padilha-dots skips each one cleanly here (no profile yet)
+        # and installs it when run again later.
         if [ -d "$dotfiles_dir/firefox" ]; then
-            link_dotfiles hypr nvim wezterm mc firefox micro
+            link_dotfiles hypr nvim wezterm mc firefox thunderbird micro
         else
-            link_dotfiles hypr nvim wezterm mc micro
+            link_dotfiles hypr nvim wezterm mc thunderbird micro
         fi
         if [ -x "$dotfiles_dir/micro/install.sh" ]; then
             run "$dotfiles_dir/micro/install.sh"

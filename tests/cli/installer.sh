@@ -43,6 +43,18 @@ else
     ok "dry-run writes nothing under XDG_CONFIG_HOME"
 fi
 
+# Full mode must hand Thunderbird to padilha-dots (profile files live in the
+# profile, not ~/.config) and must never move the real ~/.config/thunderbird.
+mkdir -p "$tmp/config/thunderbird"
+out=$(HOME="$tmp/home" XDG_CONFIG_HOME="$tmp/config" "$installer" --dry-run --full 2>&1)
+contains "full links the Thunderbird dotfiles" "$out" \
+    "padilha-dots hypr nvim wezterm mc firefox thunderbird micro"
+if printf '%s' "$out" | grep -q 'thunderbird.pre-padilha'; then
+    bad "thunderbird is left alone in ~/.config"
+else
+    ok "thunderbird is left alone in ~/.config"
+fi
+
 echo "arguments"
 
 if "$installer" --nonsense >/dev/null 2>&1; then
